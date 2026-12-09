@@ -224,10 +224,10 @@
         if (intelTrigger && intelPopover) {
             intelTrigger.addEventListener('click', (e) => {
                 e.stopPropagation();
-                intelPopover.classList.toggle('is-visible');
+                intelPopover.classList.toggle('is-open');
             });
             document.addEventListener('click', () => {
-                intelPopover.classList.remove('is-visible');
+                intelPopover.classList.remove('is-open');
             });
         }
     </script>

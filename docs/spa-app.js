@@ -166,8 +166,8 @@ function renderNavbar() {
       if (t && p) {
         t.addEventListener('click', (e) => {
           e.stopPropagation();
-          document.querySelectorAll('.dropdown-popover').forEach(el => { if (el !== p) el.classList.remove('is-visible'); });
-          p.classList.toggle('is-visible');
+          document.querySelectorAll('.dropdown-popover').forEach(el => { if (el !== p) el.classList.remove('is-open'); });
+          p.classList.toggle('is-open');
         });
       }
     };
@@ -1658,7 +1658,7 @@ document.addEventListener('DOMContentLoaded', () => {
     window.location.hash = `#/search?q=${encodeURIComponent(q)}`;
   });
   document.addEventListener('click', () => {
-    document.querySelectorAll('.dropdown-popover').forEach(el => el.classList.remove('is-visible'));
+    document.querySelectorAll('.dropdown-popover').forEach(el => el.classList.remove('is-open'));
   });
   window.addEventListener('hashchange', router);
   router();
