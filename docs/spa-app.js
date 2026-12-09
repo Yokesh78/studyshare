@@ -1,5 +1,5 @@
-import { initParticles, triggerCelebrationBurst } from './static/js/particles.js';
-import { init3DTilt, initMagneticButtons, initRipples } from './static/js/interactions.js';
+import { initParticles, celebrateAt } from './static/js/particles.js';
+import { init3DTiltCards, initRipples } from './static/js/interactions.js';
 import { SEED_USERS, DEPARTMENTS, SUBJECTS, SEED_MATERIALS, SEED_PYQS, SEED_DOUBT_CLUSTERS, CONCEPTS } from './spa-data.js';
 
 // Persistent State Helpers
@@ -898,9 +898,7 @@ function router() {
 
   root.innerHTML = html;
   window.scrollTo({ top: 0, behavior: 'instant' });
-  init3DTilt();
-  initMagneticButtons();
-  initRipples();
+  init3DTiltCards();
   bindPageHandlers(route, parts);
 }
 
@@ -934,7 +932,7 @@ function bindPageHandlers(route, parts) {
       saveState(STORAGE_KEYS.materials, state.materials);
       document.getElementById('spa-dl-count').textContent = mat.download_count;
       const rect = e.target.getBoundingClientRect();
-      triggerCelebrationBurst(rect.left + rect.width / 2, rect.top + rect.height / 2);
+      celebrateAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
       showToast(`Downloaded "${mat.title}"!`, 'success');
     });
   }
@@ -1077,6 +1075,7 @@ function bindPageHandlers(route, parts) {
 
 document.addEventListener('DOMContentLoaded', () => {
   initParticles();
+  initRipples();
   document.getElementById('spa-nav-search-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const q = document.getElementById('spa-nav-search-input').value;
