@@ -1,42 +1,51 @@
 import { initParticles, celebrateAt } from './static/js/particles.js';
 import { init3DTiltCards, initRipples } from './static/js/interactions.js';
-import { SEED_USERS, DEPARTMENTS, SUBJECTS, SEED_MATERIALS, SEED_PYQS, SEED_DOUBT_CLUSTERS, CONCEPTS } from './spa-data.js';
+import {
+  SEED_USERS, DEPARTMENTS, SUBJECTS, SEED_MATERIALS, SEED_PYQS,
+  SEED_DOUBT_CLUSTERS, CONCEPTS, SEED_NOTES, SEED_RATINGS, SEED_NOTIFICATIONS
+} from './spa-data.js';
 
-// Persistent State Helpers
 const STORAGE_KEYS = {
   user: 'ss2_current_user',
-  materials: 'ss2_materials',
-  quizzes: 'ss2_quiz_attempts',
-  notes: 'ss2_margin_notes',
-  doubts: 'ss2_doubt_clusters',
-  favs: 'ss2_favourites',
-  chats: 'ss2_ai_chats'
+  materials: 'ss2_materials_v2',
+  quizzes: 'ss2_quiz_attempts_v2',
+  notes: 'ss2_margin_notes_v2',
+  ratings: 'ss2_ratings_v2',
+  doubts: 'ss2_doubt_clusters_v2',
+  pyqs: 'ss2_pyqs_v2',
+  favs: 'ss2_favourites_v2',
+  chats: 'ss2_ai_chats_v2',
+  notifs: 'ss2_notifications_v2',
+  ocr: 'ss2_ocr_texts_v2'
 };
 
 function loadState(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
+    return raw ? JSON.parse(raw) : JSON.parse(JSON.stringify(fallback));
   } catch {
-    return fallback;
+    return JSON.parse(JSON.stringify(fallback));
   }
 }
 
 function saveState(key, val) {
-  try {
-    localStorage.setItem(key, JSON.stringify(val));
-  } catch {}
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
 }
 
 let state = {
   user: loadState(STORAGE_KEYS.user, null),
   materials: loadState(STORAGE_KEYS.materials, SEED_MATERIALS),
   quizAttempts: loadState(STORAGE_KEYS.quizzes, []),
-  marginNotes: loadState(STORAGE_KEYS.notes, {}),
+  marginNotes: loadState(STORAGE_KEYS.notes, SEED_NOTES),
+  ratings: loadState(STORAGE_KEYS.ratings, SEED_RATINGS),
   doubtClusters: loadState(STORAGE_KEYS.doubts, SEED_DOUBT_CLUSTERS),
+  pyqs: loadState(STORAGE_KEYS.pyqs, SEED_PYQS),
   favourites: loadState(STORAGE_KEYS.favs, [1, 2]),
   chats: loadState(STORAGE_KEYS.chats, {}),
-  activeQuiz: null
+  notifications: loadState(STORAGE_KEYS.notifs, SEED_NOTIFICATIONS),
+  ocrTexts: loadState(STORAGE_KEYS.ocr, {}),
+  activeQuiz: null,
+  lastQuizResult: null
 };
 
 const getSubject = (id) => SUBJECTS.find(s => s.id === Number(id)) || SUBJECTS[0];
@@ -44,7 +53,7 @@ const getDept = (id) => DEPARTMENTS.find(d => d.id === Number(id)) || DEPARTMENT
 const getMaterial = (id) => state.materials.find(m => m.id === Number(id)) || state.materials[0];
 
 function escapeHtml(str) {
-  if (!str) return '';
+  if (str === null || str === undefined) return '';
   return String(str).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
 }
 
@@ -59,9 +68,13 @@ export function showToast(message, type = 'success') {
   setTimeout(() => { if (el.parentElement) el.remove(); }, 4000);
 }
 
-// Navigation & Auth Helpers
+function addNotification(title, message, link = '#/dashboard') {
+  state.notifications.unshift({ id: Date.now(), title, message, link, read: false, date: 'Just now' });
+  saveState(STORAGE_KEYS.notifs, state.notifications);
+}
+
 function loginAs(email) {
-  const found = SEED_USERS.find(u => u.email === email) || SEED_USERS[0];
+  const found = SEED_USERS.find(u => u.email.toLowerCase() === email.toLowerCase()) || SEED_USERS[0];
   state.user = found;
   saveState(STORAGE_KEYS.user, found);
   showToast(`Welcome back, ${found.name}!`, 'success');
@@ -75,10 +88,15 @@ function logout() {
   window.location.hash = '#/landing';
 }
 
+// ============================================================================
+// Navbar & Live Search Dropdown
+// ============================================================================
 function renderNavbar() {
   const actionsEl = document.getElementById('spa-navbar-actions');
   const mobileEl = document.getElementById('spa-mobile-links');
   if (!actionsEl) return;
+
+  const unread = state.notifications.filter(n => !n.read).length;
 
   if (state.user) {
     actionsEl.innerHTML = `
@@ -97,6 +115,10 @@ function renderNavbar() {
         </div>
       </div>
       <a href="#/upload" class="nav-item" style="color:var(--color-focus);font-weight:600;">+ Upload</a>
+      <a href="#/notifications" class="nav-item" style="position:relative;padding:0.4rem 0.6rem;" title="Notifications">
+        <span style="font-size:1.15rem;">🔔</span>
+        ${unread > 0 ? `<span style="position:absolute;top:2px;right:2px;background:var(--color-error);color:white;border-radius:9999px;font-size:0.65rem;font-weight:800;padding:0.1rem 0.35rem;line-height:1;">${unread}</span>` : ''}
+      </a>
       <div class="user-menu-dropdown">
         <button class="avatar-button" id="spa-user-trigger">
           <span class="avatar-initials">${escapeHtml(state.user.name.slice(0, 2).toUpperCase())}</span>
@@ -108,9 +130,13 @@ function renderNavbar() {
             <div class="user-email">${escapeHtml(state.user.email)}</div>
           </div>
           <hr class="dropdown-divider">
+          <a href="#/profile" class="dropdown-item">Profile &amp; Contributions</a>
           <a href="#/quiz-history" class="dropdown-item">Quiz Performance</a>
-          <a href="#/coverage" class="dropdown-item">Curriculum Gap Monitor</a>
-          <hr class="dropdown-divider">
+          ${['admin', 'teacher'].includes(state.user.role) ? `
+            <a href="#/admin" class="dropdown-item">Administrative &amp; Faculty Portal</a>
+            <a href="#/coverage" class="dropdown-item">Curriculum Gap Monitor</a>
+            <hr class="dropdown-divider">
+          ` : ''}
           <button id="spa-logout-btn" class="dropdown-item dropdown-item-danger" style="width:100%;text-align:left;background:none;border:none;cursor:pointer;">Sign out</button>
         </div>
       </div>
@@ -126,7 +152,11 @@ function renderNavbar() {
       <a href="#/pyq" class="mobile-link">Question Paper Analytics</a>
       <a href="#/quiz-history" class="mobile-link">Quiz Scores</a>
       <a href="#/concepts" class="mobile-link">Concept Explorer</a>
+      <a href="#/doubts/1" class="mobile-link">Doubt Clustering</a>
       <a href="#/upload" class="mobile-link text-highlight">Upload Material</a>
+      <a href="#/profile" class="mobile-link">My Profile</a>
+      <a href="#/notifications" class="mobile-link">Notifications (${unread})</a>
+      ${['admin', 'teacher'].includes(state.user.role) ? `<a href="#/admin" class="mobile-link text-highlight">Admin Portal</a>` : ''}
       <button id="spa-mobile-logout" class="mobile-link text-error" style="text-align:left;background:none;border:none;cursor:pointer;">Sign out</button>
     `;
 
@@ -148,6 +178,7 @@ function renderNavbar() {
   } else {
     actionsEl.innerHTML = `
       <a href="#/landing" class="nav-item">Platform Tour</a>
+      <a href="#/browse" class="nav-item">Curriculum</a>
       <a href="#/login" class="btn btn-ghost">Sign in</a>
       <a href="#/login" class="btn btn-primary">Demo Access</a>
       <button class="mobile-nav-toggle" id="mobile-menu-btn" aria-label="Toggle menu">
@@ -156,12 +187,11 @@ function renderNavbar() {
     `;
     mobileEl.innerHTML = `
       <a href="#/landing" class="mobile-link">Overview</a>
-      <a href="#/login" class="mobile-link">Sign in</a>
       <a href="#/browse" class="mobile-link">Browse Materials</a>
+      <a href="#/login" class="mobile-link">Sign in</a>
     `;
   }
 
-  // Mobile drawer toggle
   const mBtn = document.getElementById('mobile-menu-btn');
   const overlay = document.getElementById('mobile-drawer-overlay');
   const closeBtn = document.getElementById('drawer-close-btn');
@@ -170,8 +200,41 @@ function renderNavbar() {
   mobileEl.querySelectorAll('a').forEach(a => a.addEventListener('click', () => overlay?.classList.remove('is-open')));
 }
 
+function initNavLiveSearch() {
+  const input = document.getElementById('spa-nav-search-input');
+  const dropdown = document.getElementById('spa-search-dropdown');
+  if (!input || !dropdown) return;
+
+  input.addEventListener('input', () => {
+    const q = input.value.trim().toLowerCase();
+    if (q.length < 2) { dropdown.classList.remove('is-open'); return; }
+    const hits = state.materials.filter(m =>
+      m.status === 'approved' &&
+      (m.title.toLowerCase().includes(q) || m.description.toLowerCase().includes(q) || getSubject(m.subject_id).name.toLowerCase().includes(q))
+    ).slice(0, 5);
+    if (!hits.length) {
+      dropdown.innerHTML = `<div style="padding:1rem;text-align:center;color:var(--color-graphite);font-size:0.85rem;">No matches for "${escapeHtml(q)}"</div>`;
+    } else {
+      dropdown.innerHTML = hits.map(m => `
+        <a href="#/material/${m.id}" class="search-dropdown-item">
+          <div>
+            <div style="font-weight:600;color:var(--color-ink);font-size:0.875rem;">${escapeHtml(m.title)}</div>
+            <div style="font-size:0.75rem;color:var(--color-graphite);">${escapeHtml(getSubject(m.subject_id).name)} • 🛡️ ${m.trust.overall}/100</div>
+          </div>
+          <span class="badge badge-${m.file_type}">${m.file_type.toUpperCase()}</span>
+        </a>
+      `).join('');
+    }
+    dropdown.classList.add('is-open');
+  });
+
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.navbar-search-container')) dropdown.classList.remove('is-open');
+  });
+}
+
 // ============================================================================
-// Client-Side RAG Engine (Mirrors services/ai_engine.py)
+// Client-Side RAG & Quiz Synthesis
 // ============================================================================
 function askDocumentRAG(query, material) {
   const chunks = material.chunks || [];
@@ -188,7 +251,7 @@ function askDocumentRAG(query, material) {
 
   if (!scored.length) {
     return {
-      answer: `I searched through "${material.title}", but could not find information directly addressing "${query}".\n\nTo ensure academic accuracy, I only provide answers explicitly present in your study material. Try asking about core topics in ${getSubject(material.subject_id).name}.`,
+      answer: `I searched through "${material.title}", but could not find information directly addressing "${query}".\n\nTo ensure academic accuracy, I only provide answers explicitly present in your study material. Try asking about core concepts in ${getSubject(material.subject_id).name}.`,
       citations: [],
       isGrounded: false
     };
@@ -199,6 +262,37 @@ function askDocumentRAG(query, material) {
   const answer = `### Summary & Academic Concepts for "${query}"\n\nAccording to **${material.title}** (Page ${primary.page}):\n\n• ${primary.text}\n\n**Source Reference:** Verified from Page ${primary.page} of curriculum notes.`;
   const citations = top.map(x => ({ page: x.chunk.page, snippet: x.chunk.text.slice(0, 180) + (x.chunk.text.length > 180 ? '...' : '') }));
   return { answer, citations, isGrounded: true };
+}
+
+function buildQuizQuestions(mat, count, difficulty) {
+  const chunks = mat.chunks?.length ? mat.chunks : [{ page: 1, text: mat.description || mat.title }];
+  const questions = [];
+  for (let i = 0; i < count; i++) {
+    const c = chunks[i % chunks.length];
+    if (i % 2 === 1) {
+      questions.push({
+        type: 'True / False',
+        text: `True or False (Page ${c.page}): ${c.text}`,
+        options: ['True', 'False'],
+        correct: 'True',
+        explanation: `Directly verified on Page ${c.page}: "${c.text}"`
+      });
+    } else {
+      questions.push({
+        type: 'Multiple Choice',
+        text: `According to Page ${c.page} of "${mat.title}" (${difficulty.toUpperCase()}), which statement is accurate?`,
+        options: [
+          c.text,
+          'It operates strictly without memory pointers, tables, or references.',
+          'It is deprecated and excluded from modern engineering syllabi.',
+          'None of the statements apply to this curriculum unit.'
+        ],
+        correct: c.text,
+        explanation: `Verbatim curriculum statement from Page ${c.page}: "${c.text}"`
+      });
+    }
+  }
+  return questions;
 }
 
 // ============================================================================
@@ -226,19 +320,19 @@ function renderLanding() {
 
       <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
         ${[
-          ['🤖', 'AI Document Assistant', 'Chat with lecture notes using Retrieval-Augmented Generation (RAG) with exact page citations.', 'Strict Academic Grounding', 'var(--color-focus)'],
-          ['🎯', 'Automated Quiz Engine', 'Synthesize interactive practice tests straight from course PDFs with instant score evaluation.', 'Adaptive Difficulty Levels', 'var(--color-success)'],
-          ['📑', 'Question Paper Analytics', 'Uncover historical exam trends, topic frequency, and repeated question occurrences across years.', 'Historical Pattern Analysis', 'var(--color-highlight)'],
-          ['📊', 'Resource Gap Detector', 'Real-time curriculum coverage metrics identifying units lacking notes or verified materials.', 'Transparent Coverage Formula', 'var(--color-ink)'],
-          ['🛡️', 'Resource Trust Score (0-100)', 'Objective quality rating based on faculty verification, readability, completeness, and peer feedback.', 'Anti-Duplicate Verification', 'var(--color-success)'],
-          ['💡', 'Collaborative Margin Notes', 'Add margin explanations, submit doubts, and receive verified answers from faculty.', 'Peer Learning & Moderation', 'var(--color-focus)']
-        ].map(([icon, title, desc, tag, color]) => `
-          <div class="card glass-panel p-6 animate-in" style="border-radius:var(--radius-lg);">
+          ['🤖', 'AI Document Assistant', 'Chat with lecture notes using Retrieval-Augmented Generation (RAG) with exact page citations.', 'Strict Academic Grounding', 'var(--color-focus)', '#/ai/1'],
+          ['🎯', 'Automated Quiz Engine', 'Synthesize interactive practice tests straight from course PDFs with instant score evaluation.', 'Adaptive Difficulty Levels', 'var(--color-success)', '#/quiz/1'],
+          ['📑', 'Question Paper Analytics', 'Uncover historical exam trends, topic frequency, and repeated question occurrences across years.', 'Historical Pattern Analysis', 'var(--color-highlight)', '#/pyq'],
+          ['📊', 'Resource Gap Detector', 'Real-time curriculum coverage metrics identifying units lacking notes or verified materials.', 'Transparent Coverage Formula', 'var(--color-ink)', '#/coverage'],
+          ['🛡️', 'Resource Trust Score (0-100)', 'Objective quality rating based on faculty verification, readability, completeness, and peer feedback.', 'Anti-Duplicate Verification', 'var(--color-success)', '#/trust/1'],
+          ['💡', 'Collaborative Margin Notes', 'Add margin explanations, submit doubts, and receive verified answers from faculty.', 'Peer Learning & Moderation', 'var(--color-focus)', '#/collaborate/1']
+        ].map(([icon, title, desc, tag, color, link]) => `
+          <a href="${link}" class="card glass-panel p-6 animate-in" style="border-radius:var(--radius-lg);text-decoration:none;color:inherit;display:block;">
             <div style="font-size:2.25rem;margin-bottom:0.75rem;">${icon}</div>
             <h3 style="font-size:1.25rem;font-weight:700;color:var(--color-ink);margin-bottom:0.5rem;">${title}</h3>
             <p style="font-size:0.875rem;color:var(--color-graphite);line-height:1.5;margin-bottom:1rem;">${desc}</p>
-            <span style="font-size:0.775rem;font-weight:600;color:${color};">${tag}</span>
-          </div>
+            <span style="font-size:0.775rem;font-weight:600;color:${color};">${tag} →</span>
+          </a>
         `).join('')}
       </div>
     </div>
@@ -308,7 +402,7 @@ function renderMaterialCard(mat) {
         <div style="display:flex;gap:0.35rem;margin:0.75rem 0;padding:0.4rem;background:var(--color-paper);border-radius:var(--radius-xs);border:1px solid var(--color-border-subtle);">
           <a href="#/ai/${mat.id}" class="btn btn-ghost btn-sm" style="flex:1;padding:0.25rem;font-size:0.75rem;justify-content:center;">🤖 Ask AI</a>
           <a href="#/quiz/${mat.id}" class="btn btn-ghost btn-sm" style="flex:1;padding:0.25rem;font-size:0.75rem;justify-content:center;">🎯 Quiz</a>
-          <a href="#/collaborate/${mat.id}" class="btn btn-ghost btn-sm" style="flex:1;padding:0.25rem;font-size:0.75rem;justify-content:center;">💡 Notes</a>
+          <a href="#/view/${mat.id}" class="btn btn-ghost btn-sm" style="flex:1;padding:0.25rem;font-size:0.75rem;justify-content:center;">📖 Study</a>
         </div>
         <div class="material-footer">
           <span>⭐ ${mat.avg_rating.toFixed(1)}</span>
@@ -321,9 +415,11 @@ function renderMaterialCard(mat) {
 
 function renderDashboard() {
   if (!state.user) { window.location.hash = '#/login'; return ''; }
+  const approvedMats = state.materials.filter(m => m.status === 'approved');
+  const pendingMats = state.materials.filter(m => m.status === 'pending');
   const totalQuizzes = state.quizAttempts.length;
   const avgQuiz = totalQuizzes ? (state.quizAttempts.reduce((a, b) => a + b.pct, 0) / totalQuizzes).toFixed(1) : '0.0';
-  const favMats = state.materials.filter(m => state.favourites.includes(m.id));
+  const favMats = approvedMats.filter(m => state.favourites.includes(m.id));
 
   return `
     <div class="container py-4">
@@ -334,6 +430,7 @@ function renderDashboard() {
             <p>${escapeHtml(state.user.department)} • ${escapeHtml(state.user.role)} (Roll No: ${escapeHtml(state.user.register_number)})</p>
           </div>
           <div style="display:flex;gap:0.5rem;flex-wrap:wrap;">
+            ${['admin', 'teacher'].includes(state.user.role) ? `<a href="#/admin" class="btn btn-secondary btn-sm">⚡ Review Queue (${pendingMats.length})</a>` : ''}
             <a href="#/coverage" class="btn btn-secondary btn-sm">📊 Resource Gap Detector</a>
             <a href="#/pyq" class="btn btn-secondary btn-sm">📑 Question Paper Intelligence</a>
             <a href="#/upload" class="btn btn-primary btn-sm btn-magnetic">📤 Upload Material</a>
@@ -354,12 +451,12 @@ function renderDashboard() {
         </div>
         <div class="stat-metric-card" style="border-left:4px solid var(--color-highlight);">
           <div class="stat-label">Exam Question Papers</div>
-          <div class="stat-value" style="color:#B45309;">${SEED_PYQS.length}</div>
+          <div class="stat-value" style="color:#B45309;">${state.pyqs.length}</div>
           <div style="font-size:0.775rem;color:var(--color-graphite);margin-top:0.25rem;"><a href="#/pyq">Analyze PYQ Trends →</a></div>
         </div>
         <div class="stat-metric-card" style="border-left:4px solid var(--color-ink);">
           <div class="stat-label">Curriculum Study Materials</div>
-          <div class="stat-value">${state.materials.length} Available</div>
+          <div class="stat-value">${approvedMats.length} Available</div>
           <div style="font-size:0.775rem;color:var(--color-graphite);margin-top:0.25rem;"><a href="#/browse">Browse Syllabus →</a></div>
         </div>
       </div>
@@ -369,14 +466,14 @@ function renderDashboard() {
           <h2 class="section-title">Verified Curriculum Materials</h2>
           <a href="#/browse" class="section-action-link">Browse all departments</a>
         </div>
-        <div class="grid-4">${state.materials.map(renderMaterialCard).join('')}</div>
+        <div class="grid-4">${approvedMats.map(renderMaterialCard).join('')}</div>
       </section>
 
       <section class="dashboard-section animate-in">
         <div class="section-title-wrap">
           <h2 class="section-title">Bookmarked for Revision</h2>
         </div>
-        <div class="grid-4">${favMats.length ? favMats.map(renderMaterialCard).join('') : '<p>No bookmarks yet.</p>'}</div>
+        <div class="grid-4">${favMats.length ? favMats.map(renderMaterialCard).join('') : '<div class="empty-state-box"><h3>No bookmarks yet</h3><p>Click the heart icon on any material to bookmark it.</p></div>'}</div>
       </section>
     </div>
   `;
@@ -389,12 +486,18 @@ function renderBrowse(params) {
 
   if (subjId) {
     const subj = getSubject(subjId);
-    const mats = state.materials.filter(m => m.subject_id === subjId);
+    const mats = state.materials.filter(m => m.subject_id === subjId && m.status === 'approved');
     return `
       <div class="container py-4">
         <nav class="breadcrumb animate-in"><a href="#/browse">Departments</a> <span class="breadcrumb-separator">/</span> <a href="#/browse/${deptId}">${getDept(deptId).code}</a> <span class="breadcrumb-separator">/</span> <span class="breadcrumb-current">${escapeHtml(subj.name)}</span></nav>
-        <h1 class="hero-title mb-6" style="font-size:2rem;">${escapeHtml(subj.name)}</h1>
-        <div class="grid-4">${mats.length ? mats.map(renderMaterialCard).join('') : '<div class="empty-state-box"><h3>No materials in this subject yet</h3></div>'}</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;" class="mb-6">
+          <h1 class="hero-title" style="font-size:2rem;margin:0;">${escapeHtml(subj.name)}</h1>
+          <div style="display:flex;gap:0.5rem;">
+            <a href="#/pyq/${subj.id}" class="btn btn-secondary btn-sm">📑 PYQ Analytics</a>
+            <a href="#/doubts/${subj.id}" class="btn btn-secondary btn-sm">💡 Subject Doubts</a>
+          </div>
+        </div>
+        <div class="grid-4">${mats.length ? mats.map(renderMaterialCard).join('') : '<div class="empty-state-box"><h3>No materials in this subject yet</h3><a href="#/upload" class="btn btn-primary mt-3">+ Upload First Material</a></div>'}</div>
       </div>
     `;
   }
@@ -409,7 +512,7 @@ function renderBrowse(params) {
             <span class="dept-code-pill">SEM ${s.semester}</span>
             <div class="dept-name">${escapeHtml(s.name)}</div>
           </a>
-        `).join('') : '<div class="empty-state-box"><h3>No subjects seeded for this semester</h3></div>'}</div>
+        `).join('') : '<div class="empty-state-box"><h3>No subjects seeded for this semester</h3><a href="#/browse/' + deptId + '" class="btn btn-secondary mt-3">Choose Another Semester</a></div>'}</div>
       </div>
     `;
   }
@@ -440,6 +543,8 @@ function renderMaterialDetail(id) {
   const subj = getSubject(mat.subject_id);
   const dept = getDept(subj.department_id);
   const isFav = state.favourites.includes(mat.id);
+  const matRatings = state.ratings[mat.id] || [];
+  const isStaff = state.user && ['admin', 'teacher'].includes(state.user.role);
 
   return `
     <div class="container py-4">
@@ -471,35 +576,168 @@ function renderMaterialDetail(id) {
             <div>💾 Size: <strong>${mat.file_size_mb} MB</strong></div>
             <div>📥 Downloads: <strong id="spa-dl-count">${mat.download_count}</strong></div>
           </div>
+
           <div style="background:var(--color-paper);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:1.25rem;margin:1.5rem 0;">
             <div style="font-size:0.825rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:var(--color-ink);margin-bottom:0.75rem;">🚀 StudyShare 2.0 AI Learning Tools</div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.65rem;">
-              <a href="#/ai/${mat.id}" class="btn btn-primary" style="justify-content:center;font-size:0.85rem;">🤖 Ask AI Assistant</a>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:0.65rem;">
+              <a href="#/view/${mat.id}" class="btn btn-primary" style="justify-content:center;font-size:0.85rem;">📖 Study Desk</a>
+              <a href="#/ai/${mat.id}" class="btn btn-secondary" style="justify-content:center;font-size:0.85rem;">🤖 Ask AI</a>
               <a href="#/quiz/${mat.id}" class="btn btn-secondary" style="justify-content:center;font-size:0.85rem;">🎯 Take Quiz</a>
               <a href="#/collaborate/${mat.id}" class="btn btn-secondary" style="justify-content:center;font-size:0.85rem;">💡 Margin Notes</a>
-              <a href="#/trust/${mat.id}" class="btn btn-ghost" style="justify-content:center;font-size:0.85rem;border:1px solid var(--color-border);">🛡️ Trust Audit</a>
+              <a href="#/ocr/${mat.id}" class="btn btn-ghost" style="justify-content:center;font-size:0.85rem;border:1px solid var(--color-border);">🔍 OCR Text</a>
             </div>
           </div>
+
+          ${isStaff ? `
+            <div style="background:rgba(37,99,235,0.05);border:1px dashed var(--color-focus);border-radius:var(--radius-sm);padding:1rem;margin-bottom:1.5rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:0.75rem;">
+              <div><strong style="font-size:0.9rem;">Faculty Verification Protocol:</strong><div style="font-size:0.8rem;color:var(--color-graphite);">Certify this material against RIT syllabus standards.</div></div>
+              <button id="spa-verify-toggle-btn" class="btn btn-sm ${mat.is_verified ? 'btn-secondary' : 'btn-primary'}">${mat.is_verified ? 'Revoke Verification' : '✓ Certify as Verified'}</button>
+            </div>
+          ` : ''}
+
           <div class="detail-description mb-6">
             <h3 style="font-size:1.15rem;font-weight:700;margin-bottom:0.5rem;">Curriculum &amp; Topic Coverage</h3>
             <p>${escapeHtml(mat.description)}</p>
           </div>
           <div class="detail-actions">
-            <button id="spa-download-btn" class="btn btn-primary btn-lg btn-magnetic">📥 Download ${mat.file_type.toUpperCase()} Summary</button>
+            <button id="spa-download-btn" class="btn btn-primary btn-lg btn-magnetic">📥 Download ${mat.file_type.toUpperCase()} Study Notes</button>
             <a href="#/browse/${dept.id}/${subj.semester}/${subj.id}" class="btn btn-secondary btn-lg">More ${escapeHtml(subj.name)} Notes</a>
           </div>
         </div>
 
         <div class="reviews-sidebar-card animate-in">
-          <h3 style="font-size:1.25rem;font-weight:700;margin-bottom:1rem;">Document Excerpts Preview</h3>
-          <div style="display:flex;flex-direction:column;gap:0.75rem;">
-            ${mat.chunks.map(c => `
-              <div style="padding:0.85rem;background:var(--color-paper);border-radius:var(--radius-sm);border-left:3px solid var(--color-focus);font-size:0.825rem;">
-                <strong style="color:var(--color-focus);">Page ${c.page}</strong>
-                <p style="margin-top:0.25rem;color:var(--color-ink);line-height:1.45;">${escapeHtml(c.text)}</p>
-              </div>
-            `).join('')}
+          <h3 style="font-size:1.25rem;font-weight:700;margin-bottom:1rem;">Academic Feedback</h3>
+          <div class="rating-score-display">
+            <div class="rating-score-number">${mat.avg_rating.toFixed(1)}</div>
+            <div>
+              <div style="color:var(--color-highlight);font-size:1.2rem;">★★★★★</div>
+              <div style="font-size:0.825rem;color:var(--color-graphite);">Based on ${matRatings.length || 1} peer reviews</div>
+            </div>
           </div>
+          <form id="spa-rate-form" style="background:var(--color-paper);padding:1rem;border-radius:var(--radius-sm);margin-bottom:1.5rem;">
+            <div class="form-group mb-2">
+              <label class="form-label" style="font-size:0.8rem;">Your Rating</label>
+              <select id="spa-rate-score" class="form-select" style="padding:0.45rem;">
+                <option value="5">⭐⭐⭐⭐⭐ 5 - Highly Recommended</option>
+                <option value="4">⭐⭐⭐⭐ 4 - Good Quality</option>
+                <option value="3">⭐⭐⭐ 3 - Satisfactory</option>
+                <option value="2">⭐⭐ 2 - Incomplete</option>
+                <option value="1">⭐ 1 - Not Useful</option>
+              </select>
+            </div>
+            <div class="form-group mb-3">
+              <textarea id="spa-rate-comment" class="form-textarea" rows="2" placeholder="Share helpful review comments..."></textarea>
+            </div>
+            <button type="submit" class="btn btn-sm btn-primary w-full">Submit Feedback</button>
+          </form>
+          <div style="display:flex;flex-direction:column;gap:0.75rem;">
+            ${matRatings.map(r => `
+              <div class="review-item">
+                <div style="display:flex;justify-content:space-between;font-size:0.85rem;font-weight:600;">
+                  <span>${escapeHtml(r.user)}</span><span style="color:var(--color-highlight);">${'★'.repeat(r.score)}</span>
+                </div>
+                ${r.comment ? `<p style="font-size:0.825rem;color:var(--color-graphite);margin-top:0.2rem;">${escapeHtml(r.comment)}</p>` : ''}
+                <small style="font-size:0.725rem;color:var(--color-graphite-light);">${escapeHtml(r.date)}</small>
+              </div>
+            `).join('') || '<p style="font-size:0.85rem;color:var(--color-graphite);">No peer reviews yet.</p>'}
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderStudyDesk(id) {
+  const mat = getMaterial(id);
+  const subj = getSubject(mat.subject_id);
+  const history = state.chats[mat.id] || [];
+  return `
+    <div class="container py-3">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;flex-wrap:wrap;gap:0.75rem;">
+        <div style="display:flex;align-items:center;gap:0.75rem;">
+          <a href="#/material/${mat.id}" class="btn btn-secondary btn-sm">← Back to Details</a>
+          <div>
+            <h1 style="font-size:1.25rem;font-weight:700;margin:0;">${escapeHtml(mat.title)}</h1>
+            <div style="font-size:0.8rem;color:var(--color-graphite);">${escapeHtml(subj.name)} • Unit ${mat.unit || 1}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:0.5rem;">
+          <a href="#/quiz/${mat.id}" class="btn btn-sm btn-secondary">🎯 Generate Quiz</a>
+          <button id="spa-desk-dl" class="btn btn-sm btn-primary">📥 Download</button>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 390px;gap:1.25rem;min-height:560px;">
+        <div class="card glass-panel p-6" style="border-radius:var(--radius-lg);overflow-y:auto;max-height:74vh;">
+          <div style="border-bottom:1px solid var(--color-border);padding-bottom:0.75rem;margin-bottom:1.25rem;display:flex;justify-content:space-between;">
+            <strong>📖 Interactive Document Reader</strong>
+            <span class="badge badge-${mat.file_type}">${mat.file_type.toUpperCase()}</span>
+          </div>
+          ${mat.chunks.map(c => `
+            <div style="margin-bottom:1.5rem;padding:1.25rem;background:var(--color-paper);border-radius:var(--radius-md);border-left:4px solid var(--color-ink);">
+              <div style="font-size:0.75rem;font-weight:700;color:var(--color-focus);text-transform:uppercase;margin-bottom:0.5rem;">Page ${c.page}</div>
+              <p style="font-size:0.95rem;line-height:1.7;color:var(--color-ink);">${escapeHtml(c.text)}</p>
+            </div>
+          `).join('')}
+        </div>
+
+        <div class="card glass-panel" style="border-radius:var(--radius-lg);display:flex;flex-direction:column;max-height:74vh;padding:0;overflow:hidden;">
+          <div style="display:flex;border-bottom:1px solid var(--color-border);background:var(--color-paper);">
+            <button type="button" id="desk-tab-ai" style="flex:1;padding:0.75rem;border:none;background:none;font-weight:700;cursor:pointer;border-bottom:2px solid var(--color-focus);">🤖 AI Assistant</button>
+            <button type="button" id="desk-tab-notes" style="flex:1;padding:0.75rem;border:none;background:none;font-weight:600;color:var(--color-graphite);cursor:pointer;">💡 Margin Note</button>
+          </div>
+          <div id="desk-pane-ai" style="flex:1;display:flex;flex-direction:column;overflow:hidden;">
+            <div id="spa-chat-stream" style="flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:0.85rem;">
+              <div style="background:var(--color-paper);border-left:3px solid var(--color-focus);padding:0.8rem;border-radius:var(--radius-sm);font-size:0.85rem;">
+                <strong>StudyShare AI:</strong> Ask any question about this material. Citations included.
+              </div>
+              ${history.map(m => m.role === 'user'
+                ? `<div style="background:var(--color-focus);color:white;padding:0.65rem 0.9rem;border-radius:var(--radius-sm);font-size:0.85rem;align-self:flex-end;max-width:85%;">${escapeHtml(m.content)}</div>`
+                : `<div style="background:var(--color-paper);border-left:3px solid var(--color-success);padding:0.8rem;border-radius:var(--radius-sm);font-size:0.85rem;"><div style="white-space:pre-wrap;">${escapeHtml(m.content)}</div></div>`
+              ).join('')}
+            </div>
+            <form id="spa-chat-form" style="padding:0.75rem;border-top:1px solid var(--color-border);display:flex;gap:0.5rem;">
+              <input type="text" id="spa-chat-input" class="form-input" placeholder="Ask about this document..." required style="padding:0.5rem 0.75rem;font-size:0.85rem;">
+              <button type="submit" class="btn btn-primary btn-sm">Send</button>
+            </form>
+          </div>
+          <div id="desk-pane-notes" style="display:none;padding:1rem;overflow-y:auto;">
+            <form id="spa-desk-note-form">
+              <div class="form-group mb-3"><label class="form-label">Page</label><input type="number" id="spa-dn-page" class="form-input" value="1" min="1"></div>
+              <div class="form-group mb-3"><label class="form-label">Margin Note</label><textarea id="spa-dn-content" class="form-textarea" rows="4" required placeholder="Write note for classmates..."></textarea></div>
+              <button type="submit" class="btn btn-primary btn-sm w-full">Save Margin Note</button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function renderOCRView(id) {
+  const mat = getMaterial(id);
+  const defaultText = mat.chunks.map(c => `--- Page ${c.page} ---\n${c.text}`).join('\n\n');
+  const ocrText = state.ocrTexts[mat.id] || defaultText;
+  return `
+    <div class="container py-4">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.25rem;flex-wrap:wrap;gap:1rem;">
+        <div>
+          <span class="badge badge-doc">Module F • OCR Transcription</span>
+          <h1 class="hero-title" style="font-size:1.85rem;margin-top:0.25rem;">${escapeHtml(mat.title)}</h1>
+        </div>
+        <a href="#/material/${mat.id}" class="btn btn-secondary btn-sm">← Material Details</a>
+      </div>
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div class="card glass-panel p-5" style="border-radius:var(--radius-lg);">
+          <h3 class="mb-3">Original Source Excerpts</h3>
+          ${mat.chunks.map(c => `<div style="padding:0.85rem;background:var(--color-paper);border-radius:var(--radius-sm);margin-bottom:0.75rem;font-size:0.85rem;"><strong>Page ${c.page}:</strong> ${escapeHtml(c.text)}</div>`).join('')}
+        </div>
+        <div class="card glass-panel p-5" style="border-radius:var(--radius-lg);">
+          <h3 class="mb-3">Searchable OCR Text (Editable Transcription)</h3>
+          <form id="spa-ocr-form">
+            <textarea id="spa-ocr-text" class="form-textarea mb-3" rows="12" style="font-family:monospace;font-size:0.85rem;">${escapeHtml(ocrText)}</textarea>
+            <button type="submit" class="btn btn-primary btn-sm">Save Verified Transcription</button>
+          </form>
         </div>
       </div>
     </div>
@@ -518,7 +756,7 @@ function renderAIAssistant(id) {
           <h2 style="font-size:1.15rem;font-weight:700;margin-bottom:0.35rem;">${escapeHtml(mat.title)}</h2>
           <div style="font-size:0.85rem;color:var(--color-focus);font-weight:600;margin-bottom:1rem;">${escapeHtml(getSubject(mat.subject_id).name)}</div>
           <div style="font-size:0.8rem;color:var(--color-graphite);padding:0.75rem;background:var(--color-paper);border-radius:var(--radius-sm);margin-bottom:1rem;">
-            <strong>Academic RAG Active:</strong> Try asking about <em>Linked List</em>, <em>AVL Tree</em>, <em>BFS</em>, <em>Dijkstra</em>, <em>Normalization</em>, or <em>Backpropagation</em>.
+            <strong>Academic RAG Active:</strong> Ask about <em>Linked List</em>, <em>AVL Tree</em>, <em>BFS</em>, <em>Dijkstra</em>, <em>Normalization</em>, or <em>Backpropagation</em>.
           </div>
           <button id="spa-clear-chat" class="btn btn-ghost btn-sm text-error w-full">Clear Chat History</button>
         </aside>
@@ -560,7 +798,7 @@ function renderQuizSetup(id) {
           <form id="spa-quiz-setup-form">
             <div class="form-group mb-4">
               <label class="form-label">Number of Questions</label>
-              <select id="spa-quiz-count" class="form-select"><option value="3" selected>3 Questions</option><option value="4">4 Questions</option></select>
+              <select id="spa-quiz-count" class="form-select"><option value="3" selected>3 Questions</option><option value="5">5 Questions</option></select>
             </div>
             <div class="form-group mb-6">
               <label class="form-label">Target Difficulty</label>
@@ -582,7 +820,7 @@ function renderQuizTake() {
   return `
     <div class="container py-4"><div style="max-width:720px;margin:0 auto;">
       <div style="display:flex;justify-content:space-between;margin-bottom:1rem;">
-        <span class="badge badge-pdf">${qz.difficulty.toUpperCase()}</span>
+        <span class="badge badge-pdf">${qz.difficulty.toUpperCase()} • ${q.type}</span>
         <strong>Question ${qz.idx + 1} of ${qz.questions.length}</strong>
       </div>
       <div style="width:100%;height:6px;background:var(--color-border);border-radius:9999px;margin-bottom:2rem;overflow:hidden;">
@@ -591,8 +829,8 @@ function renderQuizTake() {
       <div class="card glass-panel p-6 animate-in" style="border-radius:var(--radius-xl);">
         <h2 style="font-size:1.2rem;margin-bottom:1.5rem;">${escapeHtml(q.text)}</h2>
         <div style="display:flex;flex-direction:column;gap:0.75rem;margin-bottom:2rem;">
-          ${q.options.map((opt, i) => `
-            <label style="display:flex;align-items:center;gap:0.85rem;padding:0.9rem;background:var(--color-paper);border:1px solid var(--color-border);border-radius:var(--radius-md);cursor:pointer;">
+          ${q.options.map(opt => `
+            <label style="display:flex;align-items:center;gap:0.85rem;padding:0.9rem;background:${qz.answers[qz.idx] === opt ? 'rgba(37,99,235,0.08)' : 'var(--color-paper)'};border:1px solid ${qz.answers[qz.idx] === opt ? 'var(--color-focus)' : 'var(--color-border)'};border-radius:var(--radius-md);cursor:pointer;">
               <input type="radio" name="spa_q_opt" value="${escapeHtml(opt)}" ${qz.answers[qz.idx] === opt ? 'checked' : ''} style="accent-color:var(--color-focus);">
               <span>${escapeHtml(opt)}</span>
             </label>
@@ -604,6 +842,39 @@ function renderQuizTake() {
             ? `<button type="button" id="spa-q-submit" class="btn btn-primary btn-magnetic">Submit Quiz</button>`
             : `<button type="button" id="spa-q-next" class="btn btn-primary">Next →</button>`}
         </div>
+      </div>
+    </div></div>
+  `;
+}
+
+function renderQuizResults() {
+  const r = state.lastQuizResult;
+  if (!r) { window.location.hash = '#/quiz-history'; return ''; }
+  return `
+    <div class="container py-4"><div style="max-width:760px;margin:0 auto;">
+      <div class="card glass-panel p-6 text-center mb-6" style="border-radius:var(--radius-xl);">
+        <span class="badge badge-pdf mb-2">Quiz Completed</span>
+        <h1 style="font-size:2rem;margin-bottom:0.5rem;">${escapeHtml(r.title)}</h1>
+        <div style="font-size:3.5rem;font-weight:800;color:${r.pct >= 70 ? 'var(--color-success)' : '#B45309'};margin:1rem 0;">${r.score} / ${r.total} <span style="font-size:1.5rem;">(${r.pct}%)</span></div>
+        <div style="display:flex;justify-content:center;gap:0.75rem;flex-wrap:wrap;">
+          <a href="#/quiz/${r.materialId}" class="btn btn-primary">Retake Quiz</a>
+          <a href="#/quiz-history" class="btn btn-secondary">All Scorecards</a>
+          <a href="#/material/${r.materialId}" class="btn btn-ghost" style="border:1px solid var(--color-border);">Back to Material</a>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:1rem;">
+        ${r.details.map((d, i) => `
+          <div class="card glass-panel p-5" style="border-radius:var(--radius-lg);border-left:4px solid ${d.isCorrect ? 'var(--color-success)' : 'var(--color-error)'};">
+            <div style="display:flex;justify-content:space-between;margin-bottom:0.4rem;">
+              <strong style="font-size:0.8rem;">Question ${i + 1}</strong>
+              <span class="badge" style="background:${d.isCorrect ? 'rgba(30,126,78,0.15)' : 'rgba(220,38,38,0.15)'};color:${d.isCorrect ? 'var(--color-success)' : 'var(--color-error)'};">${d.isCorrect ? '✓ Correct' : '✗ Incorrect'}</span>
+            </div>
+            <p style="font-weight:600;margin-bottom:0.5rem;">${escapeHtml(d.question)}</p>
+            <div style="font-size:0.85rem;">Your answer: <strong>${escapeHtml(d.userAnswer || 'Not answered')}</strong></div>
+            ${!d.isCorrect ? `<div style="font-size:0.85rem;color:var(--color-success);margin-top:0.25rem;">Correct answer: <strong>${escapeHtml(d.correctAnswer)}</strong></div>` : ''}
+            <div style="margin-top:0.5rem;padding:0.65rem;background:var(--color-paper);border-radius:var(--radius-sm);font-size:0.8rem;"><strong>Explanation:</strong> ${escapeHtml(d.explanation)}</div>
+          </div>
+        `).join('')}
       </div>
     </div></div>
   `;
@@ -628,8 +899,11 @@ function renderQuizHistory() {
   `;
 }
 
-function renderPYQ() {
-  const allQs = SEED_PYQS.flatMap(p => p.questions);
+function renderPYQ(subjIdParam) {
+  const subjId = subjIdParam ? Number(subjIdParam) : 1;
+  const subj = getSubject(subjId);
+  const papers = state.pyqs.filter(p => p.subject_id === subjId);
+  const allQs = papers.flatMap(p => p.questions);
   const topicCounts = {};
   allQs.forEach(q => { topicCounts[q.topic] = (topicCounts[q.topic] || 0) + q.repetitions; });
   const sortedTopics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]);
@@ -637,46 +911,72 @@ function renderPYQ() {
 
   return `
     <div class="container py-4">
-      <h1 class="hero-title mb-2" style="font-size:2.25rem;">Question Paper Intelligence</h1>
-      <p class="mb-6" style="color:var(--color-graphite);">Historical examination trends for Data Structures &amp; Algorithms (${SEED_PYQS.length} papers, ${allQs.length} questions)</p>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;" class="mb-6">
+        <div>
+          <h1 class="hero-title mb-1" style="font-size:2.25rem;">Question Paper Intelligence</h1>
+          <p style="color:var(--color-graphite);margin:0;">${escapeHtml(subj.name)} (${papers.length} papers, ${allQs.length} extracted questions)</p>
+        </div>
+        <select id="spa-pyq-subj-select" class="form-select" style="max-width:280px;">
+          ${SUBJECTS.map(s => `<option value="${s.id}" ${s.id === subjId ? 'selected' : ''}>${escapeHtml(s.name)}</option>`).join('')}
+        </select>
+      </div>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
         <div class="card glass-panel p-6" style="border-radius:var(--radius-lg);">
           <h3 class="mb-4">📈 Historical Topic Frequency</h3>
-          ${sortedTopics.map(([topic, count]) => `
+          ${sortedTopics.length ? sortedTopics.map(([topic, count]) => `
             <div class="mb-3">
               <div style="display:flex;justify-content:space-between;font-size:0.85rem;font-weight:600;margin-bottom:0.25rem;">
-                <span>${topic}</span><span style="color:var(--color-focus);">${count} appearances</span>
+                <span>${escapeHtml(topic)}</span><span style="color:var(--color-focus);">${count} appearances</span>
               </div>
               <div style="width:100%;height:8px;background:var(--color-paper);border-radius:9999px;overflow:hidden;">
                 <div style="width:${(count / maxC) * 100}%;height:100%;background:var(--color-focus);"></div>
               </div>
             </div>
-          `).join('')}
+          `).join('') : '<p style="color:var(--color-graphite);">No question papers uploaded for this subject yet.</p>'}
         </div>
         <div class="card glass-panel p-6" style="border-radius:var(--radius-lg);">
           <h3 class="mb-4">🔁 High-Yield Repeated Questions</h3>
-          ${allQs.slice(0, 4).map(q => `
+          ${allQs.length ? allQs.slice(0, 4).map(q => `
             <div style="padding:0.85rem;background:var(--color-paper);border-radius:var(--radius-sm);border-left:3px solid var(--color-focus);margin-bottom:0.75rem;">
               <div style="font-weight:600;font-size:0.9rem;">${escapeHtml(q.text)}</div>
-              <div style="font-size:0.75rem;color:var(--color-graphite);margin-top:0.25rem;">Unit ${q.unit} • ${q.topic} • Appeared ${q.repetitions}x</div>
+              <div style="font-size:0.75rem;color:var(--color-graphite);margin-top:0.25rem;">Unit ${q.unit} • ${escapeHtml(q.topic)} • Appeared ${q.repetitions}x</div>
             </div>
-          `).join('')}
+          `).join('') : '<p style="color:var(--color-graphite);">No extracted questions yet.</p>'}
         </div>
       </div>
     </div>
   `;
 }
 
-function renderCoverage() {
+function renderCoverage(queryStr = '') {
+  const params = new URLSearchParams(queryStr);
+  const deptFilter = params.get('dept') || '';
+  const semFilter = params.get('sem') || '';
+  const filteredSubjs = SUBJECTS.filter(s =>
+    (!deptFilter || s.department_id === Number(deptFilter)) &&
+    (!semFilter || s.semester === Number(semFilter))
+  );
+
   return `
     <div class="container py-4">
       <h1 class="hero-title mb-2" style="font-size:2.25rem;">Academic Resource Gap Detector</h1>
-      <p class="mb-6" style="color:var(--color-graphite);">Transparent audit evaluating Notes (40%), PYQ Papers (30%), and Faculty Verification (30%) per unit.</p>
+      <p class="mb-4" style="color:var(--color-graphite);">Transparent audit evaluating Notes (40%), PYQ Papers (30%), and Faculty Verification (30%) per unit.</p>
+      <div class="card glass-panel p-4 mb-6" style="display:flex;gap:1rem;flex-wrap:wrap;align-items:center;">
+        <strong>Filter:</strong>
+        <select id="spa-cov-dept" class="form-select" style="max-width:240px;">
+          <option value="">All Departments</option>
+          ${DEPARTMENTS.map(d => `<option value="${d.id}" ${deptFilter == d.id ? 'selected' : ''}>${escapeHtml(d.name)} (${d.code})</option>`).join('')}
+        </select>
+        <select id="spa-cov-sem" class="form-select" style="max-width:160px;">
+          <option value="">All Semesters</option>
+          ${[1,2,3,4,5,6,7,8].map(s => `<option value="${s}" ${semFilter == s ? 'selected' : ''}>Semester ${s}</option>`).join('')}
+        </select>
+      </div>
       <div style="display:flex;flex-direction:column;gap:1.5rem;">
-        ${SUBJECTS.slice(0, 4).map(subj => {
+        ${filteredSubjs.map(subj => {
           const units = [1, 2, 3, 4, 5].map(u => {
-            const notes = state.materials.filter(m => m.subject_id === subj.id && m.unit === u).length;
-            const pyqs = SEED_PYQS.filter(p => p.subject_id === subj.id && p.questions.some(q => q.unit === u)).length;
+            const notes = state.materials.filter(m => m.subject_id === subj.id && m.unit === u && m.status === 'approved').length;
+            const pyqs = state.pyqs.filter(p => p.subject_id === subj.id && p.questions.some(q => q.unit === u)).length;
             const verified = state.materials.filter(m => m.subject_id === subj.id && m.unit === u && m.is_verified).length;
             const pct = Math.min(100, Math.round(Math.min(1, notes / 2) * 40 + Math.min(1, pyqs) * 30 + Math.min(1, verified) * 30));
             return { u, notes, pyqs, verified, pct };
@@ -688,12 +988,15 @@ function renderCoverage() {
                 <div><span class="badge badge-doc">${getDept(subj.department_id).code} • Sem ${subj.semester}</span><h2 style="font-size:1.35rem;margin-top:0.25rem;">${escapeHtml(subj.name)}</h2></div>
                 <div style="font-size:1.5rem;font-weight:800;color:${avg >= 70 ? 'var(--color-success)' : avg >= 40 ? '#B45309' : 'var(--color-error)'};">${avg}%</div>
               </div>
-              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0.75rem;">
+              <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:0.75rem;">
                 ${units.map(x => `
-                  <div style="background:var(--color-paper);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:0.85rem;">
-                    <div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:0.35rem;"><span>Unit ${x.u}</span><span>${x.pct}%</span></div>
-                    <div style="width:100%;height:6px;background:var(--color-border-subtle);border-radius:9999px;margin-bottom:0.5rem;"><div style="width:${x.pct}%;height:100%;background:${x.pct >= 70 ? 'var(--color-success)' : x.pct >= 40 ? '#B45309' : 'var(--color-error)'};border-radius:9999px;"></div></div>
-                    <div style="font-size:0.75rem;color:var(--color-graphite);">Notes: ${x.notes} • PYQs: ${x.pyqs} • Verified: ${x.verified}</div>
+                  <div style="background:var(--color-paper);border:1px solid var(--color-border);border-radius:var(--radius-md);padding:0.85rem;display:flex;flex-direction:column;justify-content:space-between;">
+                    <div>
+                      <div style="display:flex;justify-content:space-between;font-weight:700;margin-bottom:0.35rem;"><span>Unit ${x.u}</span><span>${x.pct}%</span></div>
+                      <div style="width:100%;height:6px;background:var(--color-border-subtle);border-radius:9999px;margin-bottom:0.5rem;"><div style="width:${x.pct}%;height:100%;background:${x.pct >= 70 ? 'var(--color-success)' : x.pct >= 40 ? '#B45309' : 'var(--color-error)'};border-radius:9999px;"></div></div>
+                      <div style="font-size:0.75rem;color:var(--color-graphite);margin-bottom:0.6rem;">Notes: ${x.notes} • PYQs: ${x.pyqs} • Verified: ${x.verified}</div>
+                    </div>
+                    <a href="#/upload" class="btn btn-ghost btn-sm" style="font-size:0.72rem;border:1px dashed var(--color-border);justify-content:center;">+ Add Unit ${x.u} Note</a>
                   </div>
                 `).join('')}
               </div>
@@ -735,9 +1038,13 @@ function renderTrustAudit(id) {
 
 function renderCollaborative(id) {
   const mat = getMaterial(id);
-  const notes = state.marginNotes[mat.id] || [
-    { id: 1, page: 1, type: 'explanation', author: 'Yokesh. P', content: 'Remember: Linked list insertion at head is O(1), whereas array insertion at index 0 is O(n).', upvotes: 6 }
-  ];
+  if (!state.marginNotes[mat.id]) {
+    state.marginNotes[mat.id] = [
+      { id: Date.now(), page: 1, author: 'Yokesh. P', content: 'Key concept summary: focus on time complexity and edge cases for exam derivations.', upvotes: 4 }
+    ];
+    saveState(STORAGE_KEYS.notes, state.marginNotes);
+  }
+  const notes = state.marginNotes[mat.id];
   return `
     <div class="container py-4">
       <div class="mb-4"><a href="#/material/${mat.id}" class="btn btn-secondary btn-sm">← Material Details</a></div>
@@ -757,7 +1064,7 @@ function renderCollaborative(id) {
             <div class="card glass-panel p-5" style="border-radius:var(--radius-lg);border-left:4px solid var(--color-focus);">
               <div style="font-size:0.8rem;font-weight:700;color:var(--color-focus);margin-bottom:0.35rem;">Page ${n.page} • ${escapeHtml(n.author)}</div>
               <p style="font-size:0.95rem;margin-bottom:0.5rem;">${escapeHtml(n.content)}</p>
-              <button class="btn btn-ghost btn-sm spa-upvote-btn" data-id="${n.id}">👏 Helpful (${n.upvotes})</button>
+              <button type="button" class="btn btn-ghost btn-sm spa-upvote-btn" data-id="${n.id}">👏 Helpful (${n.upvotes})</button>
             </div>
           `).join('')}
         </main>
@@ -767,6 +1074,7 @@ function renderCollaborative(id) {
 }
 
 function renderDoubts() {
+  const isStaff = state.user && ['teacher', 'admin'].includes(state.user.role);
   return `
     <div class="container py-4">
       <h1 class="hero-title mb-2" style="font-size:2.25rem;">Semantic Doubt Clustering</h1>
@@ -786,7 +1094,13 @@ function renderDoubts() {
             </div>
             <h3 style="font-size:1.25rem;margin-bottom:0.75rem;">${escapeHtml(c.topic_name)}</h3>
             ${c.questions.map(q => `<div style="background:var(--color-paper);padding:0.65rem 1rem;border-radius:var(--radius-sm);margin-bottom:0.5rem;font-size:0.875rem;">"${escapeHtml(q.text)}" — <strong>${escapeHtml(q.student)}</strong></div>`).join('')}
-            ${c.teacher_response ? `<div style="background:rgba(30,126,78,0.08);border-left:4px solid var(--color-success);padding:0.85rem 1rem;border-radius:var(--radius-sm);margin-top:0.75rem;font-size:0.9rem;"><strong style="color:var(--color-success);">✓ Faculty (${escapeHtml(c.teacher_name)}):</strong> ${escapeHtml(c.teacher_response)}</div>` : ''}
+            ${c.teacher_response ? `<div style="background:rgba(30,126,78,0.08);border-left:4px solid var(--color-success);padding:0.85rem 1rem;border-radius:var(--radius-sm);margin-top:0.75rem;font-size:0.9rem;"><strong style="color:var(--color-success);">✓ Faculty (${escapeHtml(c.teacher_name)}):</strong> ${escapeHtml(c.teacher_response)}</div>`
+              : (isStaff ? `
+                <form class="spa-doubt-reply-form mt-3" data-cid="${c.id}" style="display:flex;gap:0.5rem;">
+                  <input type="text" class="form-input" placeholder="Write verified faculty explanation..." required>
+                  <button type="submit" class="btn btn-sm btn-primary">Publish Reply</button>
+                </form>
+              ` : `<div style="font-size:0.825rem;color:var(--color-graphite-light);font-style:italic;margin-top:0.5rem;">Pending faculty review.</div>`)}
           </div>
         `).join('')}
       </div>
@@ -817,11 +1131,23 @@ function renderConcepts() {
   `;
 }
 
-function renderSearch(queryStr = '') {
+function renderSearch(queryPart = '') {
+  const params = new URLSearchParams(queryPart);
+  const queryStr = params.get('q') || '';
+  const typeFilter = params.get('type') || '';
+  const sortFilter = params.get('sort') || 'relevance';
   const q = queryStr.trim().toLowerCase();
-  const filtered = state.materials.filter(m =>
-    !q || m.title.toLowerCase().includes(q) || m.description.toLowerCase().includes(q) || getSubject(m.subject_id).name.toLowerCase().includes(q)
-  );
+
+  let filtered = state.materials.filter(m => {
+    if (m.status !== 'approved') return false;
+    if (typeFilter && m.file_type !== typeFilter) return false;
+    if (!q) return true;
+    return m.title.toLowerCase().includes(q) || m.description.toLowerCase().includes(q) || getSubject(m.subject_id).name.toLowerCase().includes(q);
+  });
+
+  if (sortFilter === 'downloads') filtered.sort((a, b) => b.download_count - a.download_count);
+  if (sortFilter === 'rating') filtered.sort((a, b) => b.avg_rating - a.avg_rating);
+
   return `
     <div class="container py-4">
       <div style="max-width:720px;margin:0 auto 2rem;">
@@ -831,8 +1157,33 @@ function renderSearch(queryStr = '') {
           <button type="submit" class="btn btn-primary" style="border-radius:var(--radius-full);margin:0.25rem;">Search</button>
         </form>
       </div>
-      <div class="mb-4" style="color:var(--color-graphite);">Found <strong>${filtered.length}</strong> materials</div>
-      <div class="materials-masonry-grid">${filtered.map(renderMaterialCard).join('')}</div>
+      <div class="search-page-layout">
+        <aside class="search-filter-sidebar">
+          <h3 class="mb-4" style="font-size:1rem;">Refine Materials</h3>
+          <div class="filter-group">
+            <label class="filter-heading">Sort By</label>
+            <select id="spa-search-sort" class="form-select" style="font-size:0.85rem;">
+              <option value="relevance" ${sortFilter === 'relevance' ? 'selected' : ''}>Most Relevant</option>
+              <option value="downloads" ${sortFilter === 'downloads' ? 'selected' : ''}>Most Downloaded</option>
+              <option value="rating" ${sortFilter === 'rating' ? 'selected' : ''}>Highest Rated</option>
+            </select>
+          </div>
+          <div class="filter-group">
+            <label class="filter-heading">Document Type</label>
+            <select id="spa-search-type" class="form-select" style="font-size:0.85rem;">
+              <option value="">All Formats</option>
+              <option value="pdf" ${typeFilter === 'pdf' ? 'selected' : ''}>PDF Notes</option>
+              <option value="ppt" ${typeFilter === 'ppt' ? 'selected' : ''}>PowerPoint Slides</option>
+              <option value="doc" ${typeFilter === 'doc' ? 'selected' : ''}>Word Documents</option>
+            </select>
+          </div>
+          <a href="#/search" class="btn btn-ghost btn-sm w-full" style="justify-content:center;">Reset Filters</a>
+        </aside>
+        <main>
+          <div class="mb-4" style="color:var(--color-graphite);">Found <strong>${filtered.length}</strong> materials</div>
+          <div class="materials-masonry-grid">${filtered.length ? filtered.map(renderMaterialCard).join('') : '<div class="empty-state-box"><h3>No matching materials</h3></div>'}</div>
+        </main>
+      </div>
     </div>
   `;
 }
@@ -847,6 +1198,11 @@ function renderUpload() {
       </div>
       <div class="card glass-panel p-6" style="border-radius:var(--radius-xl);">
         <form id="spa-upload-form">
+          <div class="upload-dropzone mb-4" id="spa-dropzone">
+            <input type="file" id="spa-file-input" style="display:none;" accept=".pdf,.ppt,.pptx,.doc,.docx,.txt">
+            <div style="font-size:2rem;margin-bottom:0.5rem;">📁</div>
+            <strong id="spa-file-label">Click or drag a document here (Optional in demo)</strong>
+          </div>
           <div class="form-group mb-4"><label class="form-label">Material Title *</label><input type="text" id="spa-up-title" class="form-input" required placeholder="e.g. Unit 3 - Dynamic Programming Notes"></div>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div class="form-group"><label class="form-label">Subject *</label><select id="spa-up-subj" class="form-select">${SUBJECTS.map(s => `<option value="${s.id}">${escapeHtml(s.name)}</option>`).join('')}</select></div>
@@ -858,6 +1214,75 @@ function renderUpload() {
         </form>
       </div>
     </div></div>
+  `;
+}
+
+function renderProfile() {
+  if (!state.user) { window.location.hash = '#/login'; return ''; }
+  const mine = state.materials.filter(m => m.uploader_name === state.user.name);
+  return `
+    <div class="container py-4"><div style="max-width:840px;margin:0 auto;">
+      <div class="card glass-panel p-6 mb-6" style="border-radius:var(--radius-xl);display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;">
+        <div style="width:76px;height:76px;border-radius:50%;background:var(--color-focus);color:white;display:flex;align-items:center;justify-content:center;font-size:1.75rem;font-weight:800;">${escapeHtml(state.user.name.slice(0,2).toUpperCase())}</div>
+        <div>
+          <h1 style="font-size:1.75rem;margin:0;">${escapeHtml(state.user.name)}</h1>
+          <div style="color:var(--color-graphite);">${escapeHtml(state.user.department)} • ${escapeHtml(state.user.role)} (${escapeHtml(state.user.register_number)})</div>
+          <div style="font-size:0.8rem;color:var(--color-graphite-light);">${escapeHtml(state.user.email)}</div>
+        </div>
+      </div>
+      <h2 class="mb-4">Your Contributions (${mine.length})</h2>
+      <div class="grid-3">${mine.map(renderMaterialCard).join('') || '<p>No uploads yet.</p>'}</div>
+    </div></div>
+  `;
+}
+
+function renderNotifications() {
+  if (!state.user) { window.location.hash = '#/login'; return ''; }
+  return `
+    <div class="container py-4"><div style="max-width:680px;margin:0 auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1.5rem;">
+        <h1 class="hero-title" style="font-size:2rem;margin:0;">Academic Notifications</h1>
+        <button id="spa-mark-all-read" class="btn btn-ghost btn-sm">Mark All as Read</button>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:0.75rem;">
+        ${state.notifications.map(n => `
+          <div class="card glass-panel p-4" style="border-left:3px solid ${n.read ? 'var(--color-border)' : 'var(--color-focus)'};display:flex;justify-content:space-between;align-items:center;gap:1rem;">
+            <div>
+              <strong>${escapeHtml(n.title)}</strong>
+              <div style="font-size:0.85rem;color:var(--color-graphite);">${escapeHtml(n.message)}</div>
+              <small style="color:var(--color-graphite-light);">${escapeHtml(n.date)}</small>
+            </div>
+            <a href="${n.link}" class="btn btn-sm btn-secondary">View →</a>
+          </div>
+        `).join('')}
+      </div>
+    </div></div>
+  `;
+}
+
+function renderAdmin() {
+  if (!state.user || !['admin', 'teacher'].includes(state.user.role)) {
+    window.location.hash = '#/dashboard';
+    return '';
+  }
+  const pending = state.materials.filter(m => m.status === 'pending');
+  return `
+    <div class="container py-4">
+      <h1 class="hero-title mb-2" style="font-size:2.25rem;">Faculty &amp; Admin Governance Portal</h1>
+      <p class="mb-6" style="color:var(--color-graphite);">Review pending student submissions and certify curriculum materials.</p>
+      <div class="card glass-panel p-6 mb-6">
+        <h3 class="mb-4">Pending Approvals (${pending.length})</h3>
+        ${pending.length ? pending.map(m => `
+          <div style="padding:1rem;border-bottom:1px solid var(--color-border-subtle);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:1rem;">
+            <div><strong>${escapeHtml(m.title)}</strong><div style="font-size:0.8rem;color:var(--color-graphite);">Uploaded by ${escapeHtml(m.uploader_name)} • ${escapeHtml(getSubject(m.subject_id).name)}</div></div>
+            <div style="display:flex;gap:0.5rem;">
+              <button class="btn btn-sm btn-primary spa-approve-btn" data-id="${m.id}">✓ Approve</button>
+              <button class="btn btn-sm btn-danger spa-reject-btn" data-id="${m.id}">Reject</button>
+            </div>
+          </div>
+        `).join('') : '<p style="color:var(--color-graphite);">All student uploads are reviewed!</p>'}
+      </div>
+    </div>
   `;
 }
 
@@ -879,30 +1304,55 @@ function router() {
   else if (route === 'dashboard') html = renderDashboard();
   else if (route === 'browse') html = renderBrowse(parts.slice(1));
   else if (route === 'material') html = renderMaterialDetail(parts[1]);
+  else if (route === 'view') html = renderStudyDesk(parts[1]);
+  else if (route === 'ocr') html = renderOCRView(parts[1]);
   else if (route === 'ai') html = renderAIAssistant(parts[1]);
   else if (route === 'quiz') html = renderQuizSetup(parts[1]);
   else if (route === 'quiz-take') html = renderQuizTake();
+  else if (route === 'quiz-results') html = renderQuizResults();
   else if (route === 'quiz-history') html = renderQuizHistory();
-  else if (route === 'pyq') html = renderPYQ();
-  else if (route === 'coverage') html = renderCoverage();
+  else if (route === 'pyq') html = renderPYQ(parts[1]);
+  else if (route === 'coverage') html = renderCoverage(queryPart || '');
   else if (route === 'trust') html = renderTrustAudit(parts[1]);
   else if (route === 'collaborate') html = renderCollaborative(parts[1]);
   else if (route === 'doubts') html = renderDoubts();
   else if (route === 'concepts') html = renderConcepts();
-  else if (route === 'search') {
-    const q = new URLSearchParams(queryPart || '').get('q') || '';
-    html = renderSearch(q);
-  }
+  else if (route === 'search') html = renderSearch(queryPart || '');
   else if (route === 'upload') html = renderUpload();
+  else if (route === 'profile') html = renderProfile();
+  else if (route === 'notifications') html = renderNotifications();
+  else if (route === 'admin') html = renderAdmin();
   else html = renderLanding();
 
   root.innerHTML = html;
   window.scrollTo({ top: 0, behavior: 'instant' });
   init3DTiltCards();
-  bindPageHandlers(route, parts);
+  bindPageHandlers(route, parts, queryPart || '');
 }
 
-function bindPageHandlers(route, parts) {
+function triggerFileDownload(mat, btnEl) {
+  mat.download_count += 1;
+  saveState(STORAGE_KEYS.materials, state.materials);
+  const dlCounter = document.getElementById('spa-dl-count');
+  if (dlCounter) dlCounter.textContent = mat.download_count;
+
+  const content = `=== RIT StudyShare 2.0 ===\nTitle: ${mat.title}\nSubject: ${getSubject(mat.subject_id).name}\nUnit: ${mat.unit || 1}\nContributor: ${mat.uploader_name}\n\nDescription:\n${mat.description}\n\nExtracted Study Notes:\n` +
+    (mat.chunks || []).map(c => `\n[Page ${c.page}]\n${c.text}`).join('\n');
+  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `${mat.title.replace(/[^a-z0-9]/gi, '_')}.txt`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+
+  if (btnEl) {
+    const rect = btnEl.getBoundingClientRect();
+    celebrateAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
+  }
+  showToast(`Downloaded "${mat.title}"!`, 'success');
+}
+
+function bindPageHandlers(route, parts, queryPart) {
   if (route === 'login') {
     document.getElementById('spa-login-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
@@ -915,6 +1365,7 @@ function bindPageHandlers(route, parts) {
 
   if (route === 'material') {
     const id = Number(parts[1]);
+    const mat = getMaterial(id);
     document.getElementById('spa-fav-btn')?.addEventListener('click', () => {
       if (state.favourites.includes(id)) {
         state.favourites = state.favourites.filter(x => x !== id);
@@ -926,18 +1377,58 @@ function bindPageHandlers(route, parts) {
       saveState(STORAGE_KEYS.favs, state.favourites);
       router();
     });
-    document.getElementById('spa-download-btn')?.addEventListener('click', (e) => {
-      const mat = getMaterial(id);
-      mat.download_count += 1;
+    document.getElementById('spa-download-btn')?.addEventListener('click', (e) => triggerFileDownload(mat, e.target));
+    document.getElementById('spa-verify-toggle-btn')?.addEventListener('click', () => {
+      mat.is_verified = !mat.is_verified;
+      mat.trust.verification = mat.is_verified ? 30 : 15;
+      mat.trust.overall = Math.min(100, mat.trust.verification + mat.trust.readability + mat.trust.completeness + mat.trust.feedback);
       saveState(STORAGE_KEYS.materials, state.materials);
-      document.getElementById('spa-dl-count').textContent = mat.download_count;
-      const rect = e.target.getBoundingClientRect();
-      celebrateAt(rect.left + rect.width / 2, rect.top + rect.height / 2);
-      showToast(`Downloaded "${mat.title}"!`, 'success');
+      showToast(mat.is_verified ? 'Material certified as Verified!' : 'Verification revoked.', 'success');
+      router();
+    });
+    document.getElementById('spa-rate-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const score = Number(document.getElementById('spa-rate-score').value);
+      const comment = document.getElementById('spa-rate-comment').value.trim();
+      if (!state.ratings[id]) state.ratings[id] = [];
+      state.ratings[id].unshift({ user: state.user?.name || 'Student', score, comment, date: 'Just now' });
+      mat.avg_rating = state.ratings[id].reduce((a, b) => a + b.score, 0) / state.ratings[id].length;
+      saveState(STORAGE_KEYS.ratings, state.ratings);
+      saveState(STORAGE_KEYS.materials, state.materials);
+      showToast('Thank you for your feedback!', 'success');
+      router();
     });
   }
 
-  if (route === 'ai') {
+  if (route === 'view') {
+    const id = Number(parts[1]);
+    const mat = getMaterial(id);
+    document.getElementById('spa-desk-dl')?.addEventListener('click', (e) => triggerFileDownload(mat, e.target));
+    const tabAi = document.getElementById('desk-tab-ai');
+    const tabNotes = document.getElementById('desk-tab-notes');
+    const paneAi = document.getElementById('desk-pane-ai');
+    const paneNotes = document.getElementById('desk-pane-notes');
+    tabAi?.addEventListener('click', () => {
+      tabAi.style.borderBottom = '2px solid var(--color-focus)'; tabNotes.style.borderBottom = 'none';
+      paneAi.style.display = 'flex'; paneNotes.style.display = 'none';
+    });
+    tabNotes?.addEventListener('click', () => {
+      tabNotes.style.borderBottom = '2px solid var(--color-focus)'; tabAi.style.borderBottom = 'none';
+      paneNotes.style.display = 'block'; paneAi.style.display = 'none';
+    });
+    document.getElementById('spa-desk-note-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const page = Number(document.getElementById('spa-dn-page').value) || 1;
+      const content = document.getElementById('spa-dn-content').value.trim();
+      if (!state.marginNotes[id]) state.marginNotes[id] = [];
+      state.marginNotes[id].unshift({ id: Date.now(), page, author: state.user?.name || 'Yokesh. P', content, upvotes: 1 });
+      saveState(STORAGE_KEYS.notes, state.marginNotes);
+      showToast('Margin note saved!', 'success');
+      document.getElementById('spa-dn-content').value = '';
+    });
+  }
+
+  if (route === 'ai' || route === 'view') {
     const id = Number(parts[1]);
     const mat = getMaterial(id);
     const stream = document.getElementById('spa-chat-stream');
@@ -961,6 +1452,16 @@ function bindPageHandlers(route, parts) {
     });
   }
 
+  if (route === 'ocr') {
+    const id = Number(parts[1]);
+    document.getElementById('spa-ocr-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      state.ocrTexts[id] = document.getElementById('spa-ocr-text').value;
+      saveState(STORAGE_KEYS.ocr, state.ocrTexts);
+      showToast('OCR transcription saved!', 'success');
+    });
+  }
+
   if (route === 'quiz') {
     const id = Number(parts[1]);
     const mat = getMaterial(id);
@@ -968,16 +1469,7 @@ function bindPageHandlers(route, parts) {
       e.preventDefault();
       const count = Number(document.getElementById('spa-quiz-count').value);
       const diff = document.getElementById('spa-quiz-diff').value;
-      const qs = mat.chunks.slice(0, count).map((c, idx) => ({
-        text: `Based on Page ${c.page} of "${mat.title}", which statement is accurate?`,
-        options: [
-          c.text,
-          'It operates strictly without any memory pointers or references.',
-          'It is deprecated in modern computer science curricula.',
-          'None of the above statements apply.'
-        ],
-        correct: c.text
-      }));
+      const qs = buildQuizQuestions(mat, count, diff);
       state.activeQuiz = { materialId: id, title: mat.title, difficulty: diff, questions: qs, answers: {}, idx: 0 };
       window.location.hash = '#/quiz-take';
     });
@@ -987,20 +1479,42 @@ function bindPageHandlers(route, parts) {
     const qz = state.activeQuiz;
     if (!qz) return;
     document.querySelectorAll('input[name="spa_q_opt"]').forEach(r => {
-      r.addEventListener('change', (e) => { qz.answers[qz.idx] = e.target.value; });
+      r.addEventListener('change', (e) => { qz.answers[qz.idx] = e.target.value; router(); });
     });
     document.getElementById('spa-q-prev')?.addEventListener('click', () => { qz.idx--; router(); });
     document.getElementById('spa-q-next')?.addEventListener('click', () => { qz.idx++; router(); });
     document.getElementById('spa-q-submit')?.addEventListener('click', () => {
       let score = 0;
-      qz.questions.forEach((q, i) => { if (qz.answers[i] === q.correct) score++; });
+      const details = qz.questions.map((q, i) => {
+        const userAnswer = qz.answers[i] || '';
+        const isCorrect = userAnswer === q.correct;
+        if (isCorrect) score++;
+        return { question: q.text, userAnswer, correctAnswer: q.correct, isCorrect, explanation: q.explanation };
+      });
       const pct = Math.round((score / qz.questions.length) * 100);
       state.quizAttempts.unshift({ title: qz.title, difficulty: qz.difficulty, score, total: qz.questions.length, pct, date: new Date().toLocaleDateString() });
       saveState(STORAGE_KEYS.quizzes, state.quizAttempts);
+      state.lastQuizResult = { materialId: qz.materialId, title: qz.title, score, total: qz.questions.length, pct, details };
       state.activeQuiz = null;
       showToast(`Quiz Completed! Score: ${score}/${qz.questions.length} (${pct}%)`, 'success');
-      window.location.hash = '#/quiz-history';
+      window.location.hash = '#/quiz-results';
     });
+  }
+
+  if (route === 'pyq') {
+    document.getElementById('spa-pyq-subj-select')?.addEventListener('change', (e) => {
+      window.location.hash = `#/pyq/${e.target.value}`;
+    });
+  }
+
+  if (route === 'coverage') {
+    const applyCovFilter = () => {
+      const d = document.getElementById('spa-cov-dept')?.value || '';
+      const s = document.getElementById('spa-cov-sem')?.value || '';
+      window.location.hash = `#/coverage?dept=${d}&sem=${s}`;
+    };
+    document.getElementById('spa-cov-dept')?.addEventListener('change', applyCovFilter);
+    document.getElementById('spa-cov-sem')?.addEventListener('change', applyCovFilter);
   }
 
   if (route === 'collaborate') {
@@ -1039,17 +1553,46 @@ function bindPageHandlers(route, parts) {
       showToast('Doubt submitted & clustered!', 'success');
       router();
     });
-  }
-
-  if (route === 'search') {
-    document.getElementById('spa-page-search-form')?.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const q = document.getElementById('spa-page-search-input').value;
-      window.location.hash = `#/search?q=${encodeURIComponent(q)}`;
+    document.querySelectorAll('.spa-doubt-reply-form').forEach(form => {
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cid = Number(form.dataset.cid);
+        const reply = form.querySelector('input').value.trim();
+        const cluster = state.doubtClusters.find(c => c.id === cid);
+        if (cluster && reply) {
+          cluster.teacher_response = reply;
+          cluster.teacher_name = state.user?.name || 'Thiruvishnu.M';
+          saveState(STORAGE_KEYS.doubts, state.doubtClusters);
+          showToast('Faculty explanation published!', 'success');
+          router();
+        }
+      });
     });
   }
 
+  if (route === 'search') {
+    const updateSearch = () => {
+      const q = document.getElementById('spa-page-search-input')?.value || '';
+      const sort = document.getElementById('spa-search-sort')?.value || 'relevance';
+      const type = document.getElementById('spa-search-type')?.value || '';
+      window.location.hash = `#/search?q=${encodeURIComponent(q)}&sort=${sort}&type=${type}`;
+    };
+    document.getElementById('spa-page-search-form')?.addEventListener('submit', (e) => { e.preventDefault(); updateSearch(); });
+    document.getElementById('spa-search-sort')?.addEventListener('change', updateSearch);
+    document.getElementById('spa-search-type')?.addEventListener('change', updateSearch);
+  }
+
   if (route === 'upload') {
+    const dz = document.getElementById('spa-dropzone');
+    const fi = document.getElementById('spa-file-input');
+    dz?.addEventListener('click', () => fi?.click());
+    fi?.addEventListener('change', () => {
+      if (fi.files[0]) {
+        document.getElementById('spa-file-label').textContent = `Selected: ${fi.files[0].name}`;
+        const titleEl = document.getElementById('spa-up-title');
+        if (titleEl && !titleEl.value) titleEl.value = fi.files[0].name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ');
+      }
+    });
     document.getElementById('spa-upload-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const title = document.getElementById('spa-up-title').value.trim();
@@ -1057,18 +1600,49 @@ function bindPageHandlers(route, parts) {
       const unit = Number(document.getElementById('spa-up-unit').value);
       const fileType = document.getElementById('spa-up-type').value;
       const desc = document.getElementById('spa-up-desc').value.trim();
+      const isStaff = ['admin', 'teacher'].includes(state.user.role);
       const newMat = {
         id: Date.now(), title, description: desc, subject_id: subjId, file_type: fileType,
         file_size_mb: 1.5, uploader_name: state.user.name, uploader_role: state.user.role,
-        upload_date: new Date().toISOString().slice(0, 10), status: 'approved', is_verified: state.user.role !== 'student',
+        upload_date: new Date().toISOString().slice(0, 10), status: isStaff ? 'approved' : 'pending', is_verified: isStaff,
         unit, download_count: 0, avg_rating: 5.0,
-        trust: { overall: 88, verification: 25, readability: 20, completeness: 20, feedback: 18 },
+        trust: { overall: isStaff ? 90 : 75, verification: isStaff ? 30 : 15, readability: 20, completeness: 20, feedback: 18 },
         chunks: [{ page: 1, text: desc }]
       };
       state.materials.unshift(newMat);
       saveState(STORAGE_KEYS.materials, state.materials);
-      showToast('Material published to StudyShare 2.0!', 'success');
+      addNotification('Material Uploaded', `"${title}" was submitted by ${state.user.name}.`, `#/material/${newMat.id}`);
+      showToast(isStaff ? 'Material published & verified!' : 'Uploaded! Sent for faculty approval (or view in Admin Portal).', 'success');
       window.location.hash = `#/material/${newMat.id}`;
+    });
+  }
+
+  if (route === 'notifications') {
+    document.getElementById('spa-mark-all-read')?.addEventListener('click', () => {
+      state.notifications.forEach(n => { n.read = true; });
+      saveState(STORAGE_KEYS.notifs, state.notifications);
+      showToast('All notifications marked as read.', 'info');
+      router();
+    });
+  }
+
+  if (route === 'admin') {
+    document.querySelectorAll('.spa-approve-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const m = getMaterial(btn.dataset.id);
+        m.status = 'approved'; m.is_verified = true;
+        saveState(STORAGE_KEYS.materials, state.materials);
+        showToast(`Approved "${m.title}"!`, 'success');
+        router();
+      });
+    });
+    document.querySelectorAll('.spa-reject-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        state.materials = state.materials.filter(x => x.id !== Number(btn.dataset.id));
+        saveState(STORAGE_KEYS.materials, state.materials);
+        showToast('Material removed.', 'info');
+        router();
+      });
     });
   }
 }
@@ -1076,9 +1650,11 @@ function bindPageHandlers(route, parts) {
 document.addEventListener('DOMContentLoaded', () => {
   initParticles();
   initRipples();
+  initNavLiveSearch();
   document.getElementById('spa-nav-search-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const q = document.getElementById('spa-nav-search-input').value;
+    document.getElementById('spa-search-dropdown')?.classList.remove('is-open');
     window.location.hash = `#/search?q=${encodeURIComponent(q)}`;
   });
   document.addEventListener('click', () => {

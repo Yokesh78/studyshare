@@ -176,3 +176,25 @@ export const CONCEPTS = [
   { id: 3, name: 'Relational Schema Normalization', description: 'Database design technique organizing tables to minimize data redundancy and dependency.', subjects: ['Database Management Systems', 'Software Engineering', 'Enterprise Web Development'], connections: ['ACID Transactions', 'Functional Dependencies', 'B-Trees & Indexing'] },
   { id: 4, name: 'Packet Switching & TCP Congestion Control', description: 'Network transport protocol ensuring reliable byte-stream transmission across routing fabrics.', subjects: ['Computer Networks', 'Distributed Systems', 'Cloud Computing'], connections: ['OSI 7-Layer Model', 'Socket API', 'Latency Optimization'] }
 ];
+
+export const SEED_NOTES = {
+  1: [
+    { id: 101, page: 1, type: 'explanation', author: 'Yokesh. P', role: 'student', content: 'Remember: Linked list insertion at head is O(1), whereas array insertion at index 0 is O(n).', upvotes: 6, date: 'Sep 14, 2026' },
+    { id: 102, page: 2, type: 'explanation', author: 'Thiruvishnu.M', role: 'teacher', content: 'For AVL LR rotation, first perform a Left rotation on the left child, then a Right rotation on the unbalanced root.', upvotes: 11, date: 'Sep 15, 2026' }
+  ]
+};
+
+export const SEED_RATINGS = {
+  1: [
+    { user: 'Yokesh. P', score: 5, comment: 'Incredible explanation of AVL trees and balancing. Saved my semester exam!', date: 'Sep 14, 2026' },
+    { user: 'Priya Sharma', score: 5, comment: 'Crystal clear diagrams for Dijkstra algorithm.', date: 'Sep 15, 2026' }
+  ],
+  2: [
+    { user: 'Thiruvishnu.M', score: 5, comment: 'Very solid cheat sheet for normalization.', date: 'Sep 16, 2026' }
+  ]
+};
+
+export const SEED_NOTIFICATIONS = [
+  { id: 1, title: 'Welcome to StudyShare 2.0!', message: 'Explore AI Document Assistant, Quiz Generator, and Question Paper Intelligence on RIT curriculum notes.', link: '#/dashboard', read: false, date: 'Today' },
+  { id: 2, title: 'Faculty Verification Complete', message: 'Thiruvishnu.M verified "Data Structures Unit 1 - Trees & Graphs Lecture Notes" (Trust Score: 96/100).', link: '#/material/1', read: false, date: 'Yesterday' }
+];
