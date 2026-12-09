@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block title %}AI Assistant: {{ material.title }} — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div style="display: grid; grid-template-columns: 300px 1fr; gap: 1.5rem; align-items: start;">
+        <!-- Left: Document Context Card -->
+        <aside class="card glass-panel p-5 animate-in" style="border-radius: var(--radius-lg); position: sticky; top: 5.5rem;">
+            <a href="{{ url_for('materials.material_detail', id=material.id) }}" class="btn btn-secondary btn-sm mb-4">
+                ← Material Details
+            </a>
+
+            <div style="margin-bottom: 1.25rem;">
+                <span class="badge badge-{{ material.file_type }}">{{ material.file_type | upper }}</span>
+                {% if material.unit %}
+                    <span class="unit-tag">Unit {{ material.unit }}</span>
+                {% endif %}
+            </div>
+
+            <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.35rem; line-height: 1.3;">
+                {{ material.title }}
+            </h2>
+            <div style="font-size: 0.85rem; color: var(--color-focus); font-weight: 600; margin-bottom: 1rem;">
+                {{ material.subject.name }}
+            </div>
+
+            <div style="font-size: 0.8rem; color: var(--color-graphite); line-height: 1.5; padding: 0.75rem; background: var(--color-paper); border-radius: var(--radius-sm); margin-bottom: 1.25rem;">
+                <strong>Academic RAG Active:</strong> Every response is verified against the extracted text of this document. Cites exact page numbers.
+            </div>
+
+            <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                <a href="{{ url_for('materials.view_material', id=material.id) }}" class="btn btn-secondary btn-sm" style="justify-content: center;">
+                    📖 Open Study Desk
+                </a>
+                <a href="{{ url_for('quiz.generate_view', material_id=material.id) }}" class="btn btn-secondary btn-sm" style="justify-content: center;">
+                    🎯 Generate Quiz
+                </a>
+                <button type="button" id="clear-chat-btn" class="btn btn-ghost btn-sm text-error" style="justify-content: center; margin-top: 0.5rem;">
+                    Clear Chat History
+                </button>
+            </div>
+        </aside>
+
+        <!-- Right: AI Chat Console -->
+        <main class="card glass-panel animate-in" style="border-radius: var(--radius-lg); padding: 0; display: flex; flex-direction: column; height: 75vh; min-height: 550px; overflow: hidden;">
+            <!-- Chat Header -->
+            <div style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--color-border); background: var(--color-paper); display: flex; justify-content: space-between; align-items: center;">
+                <div>
+                    <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--color-ink); margin: 0;">
+                        🤖 AI Document Assistant
+                    </h3>
+                    <div style="font-size: 0.775rem; color: var(--color-graphite);">
+                        Strictly grounded in {{ material.chunks | length }} document excerpts
+                    </div>
+                </div>
+                <span class="badge" style="background: rgba(30, 126, 78, 0.1); color: var(--color-success); font-weight: 600;">
+                    ● Verified RAG
+                </span>
+            </div>
+
+            <!-- Messages Stream -->
+            <div id="chat-stream" style="flex: 1; overflow-y: auto; padding: 1.5rem; display: flex; flex-direction: column; gap: 1.25rem;">
+                <!-- Initial Welcome -->
+                <div style="background: var(--color-paper); border-left: 3px solid var(--color-focus); padding: 1rem 1.25rem; border-radius: var(--radius-sm); font-size: 0.9rem;">
+                    <strong style="color: var(--color-ink);">Welcome to your AI Document Tutor.</strong><br>
+                    You can ask questions about concepts, definitions, derivations, or problem-solving approaches explained in <em>{{ material.title }}</em>.
+                </div>
+
+                {% for msg in session.messages %}
+                    {% if msg.role == 'user' %}
+                        <div style="background: var(--color-focus); color: white; padding: 0.85rem 1.15rem; border-radius: var(--radius-md); font-size: 0.9rem; align-self: flex-end; max-width: 80%; line-height: 1.45;">
+                            {{ msg.content }}
+                        </div>
+                    {% else %}
+                        <div style="background: var(--color-paper-elevated); border: 1px solid var(--color-border); border-left: 3px solid var(--color-success); padding: 1rem 1.25rem; border-radius: var(--radius-md); font-size: 0.9rem; align-self: flex-start; max-width: 90%; line-height: 1.55;">
+                            <div style="white-space: pre-wrap;">{{ msg.content }}</div>
+                            {% if msg.citations %}
+                                <div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed var(--color-border-subtle); font-size: 0.775rem; color: var(--color-graphite);">
+                                    <strong>Document Citations:</strong><br>
+                                    {% for c in msg.citations %}
+                                        • Page {{ c.page_number }}: "{{ c.snippet }}"<br>
+                                    {% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endif %}
+                {% endfor %}
+            </div>
+
+            <!-- Input Bar -->
+            <form id="main-chat-form" style="padding: 1rem; border-top: 1px solid var(--color-border); background: var(--color-paper); display: flex; gap: 0.75rem; align-items: center;">
+                <input type="text" id="main-chat-input" class="form-input" placeholder="Ask a question about this study material (e.g. Explain linked lists with an example)..." required autocomplete="off" style="padding: 0.85rem 1.25rem; font-size: 0.95rem; border-radius: var(--radius-full);">
+                <button type="submit" class="btn btn-primary btn-magnetic" style="padding: 0.85rem 1.5rem; border-radius: var(--radius-full); flex-shrink: 0;">
+                    Ask Document
+                </button>
+            </form>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const chatForm = document.getElementById('main-chat-form');
+    const chatInput = document.getElementById('main-chat-input');
+    const chatStream = document.getElementById('chat-stream');
+    const clearBtn = document.getElementById('clear-chat-btn');
+    const materialId = {{ material.id }};
+
+    chatStream.scrollTop = chatStream.scrollHeight;
+
+    chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const question = chatInput.value.trim();
+        if (!question) return;
+
+        // Render user message
+        const userMsg = document.createElement('div');
+        userMsg.style.cssText = 'background: var(--color-focus); color: white; padding: 0.85rem 1.15rem; border-radius: var(--radius-md); font-size: 0.9rem; align-self: flex-end; max-width: 80%; line-height: 1.45;';
+        userMsg.textContent = question;
+        chatStream.appendChild(userMsg);
+        chatInput.value = '';
+        chatStream.scrollTop = chatStream.scrollHeight;
+
+        // Render loading state
+        const loadingMsg = document.createElement('div');
+        loadingMsg.style.cssText = 'background: var(--color-paper); padding: 0.85rem 1.15rem; border-radius: var(--radius-md); font-size: 0.85rem; color: var(--color-graphite); align-self: flex-start;';
+        loadingMsg.innerHTML = '<em>Searching document excerpts & synthesizing verified answer...</em>';
+        chatStream.appendChild(loadingMsg);
+        chatStream.scrollTop = chatStream.scrollHeight;
+
+        try {
+            const resp = await fetch(`/ai/chat/${materialId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question })
+            });
+            const data = await resp.json();
+            chatStream.removeChild(loadingMsg);
+
+            const botMsg = document.createElement('div');
+            botMsg.style.cssText = 'background: var(--color-paper-elevated); border: 1px solid var(--color-border); border-left: 3px solid var(--color-success); padding: 1rem 1.25rem; border-radius: var(--radius-md); font-size: 0.9rem; align-self: flex-start; max-width: 90%; line-height: 1.55;';
+
+            let citationHtml = '';
+            if (data.citations && data.citations.length > 0) {
+                citationHtml = '<div style="margin-top: 0.75rem; padding-top: 0.65rem; border-top: 1px dashed var(--color-border-subtle); font-size: 0.775rem; color: var(--color-graphite);">' +
+                    '<strong>Document Citations:</strong><br>' +
+                    data.citations.map(c => `• Page ${c.page_number}: "${c.snippet}"`).join('<br>') +
+                    '</div>';
+            }
+
+            botMsg.innerHTML = `<div style="white-space: pre-wrap;">${data.answer}</div>${citationHtml}<div style="margin-top: 0.45rem; font-size: 0.725rem; color: var(--color-graphite-light);">Provider: ${data.provider}</div>`;
+            chatStream.appendChild(botMsg);
+            chatStream.scrollTop = chatStream.scrollHeight;
+        } catch (err) {
+            loadingMsg.textContent = 'Service temporarily unavailable. Please try again.';
+        }
+    });
+
+    clearBtn.addEventListener('click', async () => {
+        if (!confirm('Are you sure you want to clear your chat history for this document?')) return;
+        await fetch(`/ai/history/${materialId}`, { method: 'DELETE' });
+        window.location.reload();
+    });
+</script>
+{% endblock %}

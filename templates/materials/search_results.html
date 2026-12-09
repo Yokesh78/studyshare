@@ -1,0 +1,171 @@
+{% extends "base.html" %}
+
+{% block title %}{% if query %}Search: "{{ query }}" — StudyShare{% else %}Explore Curriculum Materials — StudyShare{% endif %}{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    
+    <!-- Hero Search Bar Area -->
+    <div class="animate-in mb-8" style="max-width: 780px; margin: 0 auto 2.5rem;">
+        <form action="{{ url_for('search.search_page') }}" method="GET" class="search-hero-form">
+            <span style="font-size: 1.25rem; color: var(--color-graphite); margin-left: 1.25rem; flex-shrink: 0;">🔍</span>
+            <input type="text" name="q" value="{{ query }}" class="search-hero-input" 
+                   placeholder="Search by subject, topic, unit, or curriculum notes..." autofocus>
+            {% if query %}
+                <a href="{{ url_for('search.search_page') }}" class="search-clear-btn" title="Clear query">&times;</a>
+            {% endif %}
+            <button type="submit" class="btn btn-primary btn-magnetic" style="margin: 0.35rem; border-radius: var(--radius-full); padding: 0.75rem 1.75rem;">
+                Search
+            </button>
+        </form>
+    </div>
+
+    <!-- Search Layout: Sticky Filter Panel + Spacious Results Grid -->
+    <div class="search-page-layout">
+        
+        <!-- Left: Refined Filter Sidebar -->
+        <aside class="search-filter-sidebar animate-in">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--color-border-subtle);">
+                <h3 style="font-size: 1.05rem; font-weight: 700; color: var(--color-ink); margin: 0;">
+                    Refine Materials
+                </h3>
+                {% if query or filters.types or filters.semesters or filters.departments or (filters.sort and filters.sort != 'relevance') %}
+                    <a href="{{ url_for('search.search_page') }}" style="font-size: 0.775rem; color: var(--color-focus); font-weight: 600;">
+                        Reset
+                    </a>
+                {% endif %}
+            </div>
+
+            <form action="{{ url_for('search.search_page') }}" method="GET" id="search-filter-form">
+                <input type="hidden" name="q" value="{{ query }}">
+
+                <!-- Sort Order -->
+                <div class="filter-group">
+                    <label class="filter-heading" for="filter-sort">Sort Ordering</label>
+                    <select id="filter-sort" name="sort" class="form-select" onchange="this.form.submit()" style="font-size: 0.85rem; padding: 0.55rem 0.75rem;">
+                        <option value="relevance" {% if filters.sort == 'relevance' %}selected{% endif %}>Most Relevant</option>
+                        <option value="downloads" {% if filters.sort == 'downloads' %}selected{% endif %}>Most Downloaded</option>
+                        <option value="rating" {% if filters.sort == 'rating' %}selected{% endif %}>Highest Rated</option>
+                        <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest Submissions</option>
+                    </select>
+                </div>
+
+                <!-- File Type Chips -->
+                <div class="filter-group">
+                    <div class="filter-heading">Document Type</div>
+                    <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                        {% set file_type_options = [
+                            ('pdf', 'PDF Notes', 'badge-pdf'),
+                            ('ppt', 'PowerPoint Slides', 'badge-ppt'),
+                            ('doc', 'Word Documents', 'badge-doc')
+                        ] %}
+                        {% for type_val, type_label, type_class in file_type_options %}
+                            <label class="filter-chip-label">
+                                <input type="checkbox" name="type" value="{{ type_val }}" 
+                                       {% if type_val in filters.types %}checked{% endif %} 
+                                       onchange="this.form.submit()" style="accent-color: var(--color-highlight);">
+                                <span class="badge {{ type_class }}" style="margin: 0 0.35rem;">{{ type_val | upper }}</span>
+                                <span style="font-size: 0.825rem; color: var(--color-ink);">{{ type_label }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Semester Selector Grid -->
+                <div class="filter-group">
+                    <div class="filter-heading">Curriculum Semester</div>
+                    <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.4rem;">
+                        {% for sem_num in range(1, 9) %}
+                            <label class="sem-chip-box {{ 'is-selected' if sem_num|string in filters.semesters else '' }}">
+                                <input type="checkbox" name="semester" value="{{ sem_num }}" 
+                                       {% if sem_num|string in filters.semesters %}checked{% endif %} 
+                                       onchange="this.form.submit()" style="display: none;">
+                                <span>Sem {{ sem_num }}</span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+
+                <!-- Department Checkboxes -->
+                <div class="filter-group">
+                    <div class="filter-heading">Engineering Branch</div>
+                    <div style="display: flex; flex-direction: column; gap: 0.45rem; max-height: 220px; overflow-y: auto; padding-right: 0.35rem;">
+                        {% for dept in departments %}
+                            <label class="filter-chip-label">
+                                <input type="checkbox" name="department" value="{{ dept.id }}" 
+                                       {% if dept.id|string in filters.departments %}checked{% endif %} 
+                                       onchange="this.form.submit()" style="accent-color: var(--color-focus);">
+                                <span style="font-size: 0.825rem; font-weight: 500; color: var(--color-ink);">
+                                    {{ dept.name }} ({{ dept.code }})
+                                </span>
+                            </label>
+                        {% endfor %}
+                    </div>
+                </div>
+            </form>
+        </aside>
+
+        <!-- Right: Results Content Area -->
+        <main class="search-results-stream">
+            
+            <!-- Result Meta Bar -->
+            <div class="animate-in" style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--color-border-subtle);">
+                <div style="font-size: 0.95rem; color: var(--color-graphite);">
+                    Found <strong style="color: var(--color-ink);">{{ materials | length }}</strong> study materials
+                    {% if query %}
+                        for <span style="color: var(--color-ink); font-weight: 600;">"{{ query }}"</span>
+                    {% endif %}
+                </div>
+                <div style="font-size: 0.825rem; color: var(--color-graphite-light);">
+                    Click card for syllabus details & notes
+                </div>
+            </div>
+
+            <!-- Material Cards Grid (Generous spacing & 3D tilt) -->
+            {% if materials %}
+                <div class="materials-masonry-grid">
+                    {% for mat in materials %}
+                        <div class="card material-card tilt-3d animate-in" data-type="{{ mat.file_type }}" style="margin: 0; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div class="card-header" style="margin-bottom: 0.75rem;">
+                                    <span class="badge badge-{{ mat.file_type }}">{{ mat.file_type | upper }}</span>
+                                    {% if mat.unit %}
+                                        <span class="unit-tag">Unit {{ mat.unit }}</span>
+                                    {% endif %}
+                                    <span style="font-size: 0.75rem; color: var(--color-graphite); margin-left: auto;">
+                                        {{ mat.subject.department.code }} • Sem {{ mat.subject.semester }}
+                                    </span>
+                                </div>
+                                <h3 class="material-title" style="margin-bottom: 0.5rem;">
+                                    <a href="{{ url_for('materials.material_detail', id=mat.id) }}">{{ mat.title }}</a>
+                                </h3>
+                                <div class="material-subject" style="margin-bottom: 1rem;">
+                                    {{ mat.subject.name }}
+                                </div>
+                            </div>
+                            
+                            <div class="material-footer" style="margin-top: 1.25rem;">
+                                <span>⭐ {{ "%.1f" | format(mat.average_rating) if mat.average_rating else "5.0" }}</span>
+                                <span>📥 {{ mat.download_count }} downloads</span>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state-box animate-in">
+                    <div class="empty-state-icon">🔍</div>
+                    <h3 style="font-size: 1.35rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+                        No study materials matched your criteria
+                    </h3>
+                    <p style="margin-bottom: 1.5rem; max-width: 480px; margin-left: auto; margin-right: auto;">
+                        Try using broader search terms or removing some filters to discover relevant lecture notes and question papers.
+                    </p>
+                    <a href="{{ url_for('search.search_page') }}" class="btn btn-secondary">
+                        Clear All Filters
+                    </a>
+                </div>
+            {% endif %}
+        </main>
+    </div>
+</div>
+{% endblock %}

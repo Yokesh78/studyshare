@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StudyShare 2.0 — RIT Intelligent Academic Resource Platform</title>
+    <link rel="icon" type="image/png" href="./static/images/rit-logo.png">
+
+    <!-- Typography: Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- StudyShare Design System -->
+    <link rel="stylesheet" href="./static/css/tokens.css">
+    <link rel="stylesheet" href="./static/css/base.css">
+    <link rel="stylesheet" href="./static/css/components.css">
+    <link rel="stylesheet" href="./static/css/layout.css">
+    <link rel="stylesheet" href="./static/css/pages.css">
+    <link rel="stylesheet" href="./static/css/animations.css">
+</head>
+<body>
+    <!-- Hardware-Accelerated Particle Constellation -->
+    <canvas id="particles-canvas" class="particles-canvas" aria-hidden="true"></canvas>
+    <div class="ambient-glow" aria-hidden="true"></div>
+
+    <!-- Navigation Header -->
+    <header class="navbar-wrapper">
+        <nav class="navbar glass-panel">
+            <div class="container navbar-inner">
+                <a href="#/landing" class="navbar-brand">
+                    <img src="./static/images/rit-logo.png" alt="RIT - Rajalakshmi Institute of Technology" class="brand-logo-img">
+                    <span class="brand-name" style="font-size: 1rem;">StudyShare <span style="font-size: 0.65rem; background: var(--color-ink); color: #fff; padding: 0.15rem 0.4rem; border-radius: var(--radius-xs); vertical-align: middle; letter-spacing: 0.05em;">2.0 AI</span></span>
+                </a>
+
+                <div class="navbar-search-container">
+                    <form class="navbar-search-form" id="spa-nav-search-form">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" placeholder="Search notes, PYQs, topics, concepts..." class="search-input" id="spa-nav-search-input" autocomplete="off">
+                    </form>
+                </div>
+
+                <div class="navbar-actions" id="spa-navbar-actions"></div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Mobile Drawer Navigation -->
+    <div class="mobile-drawer-overlay" id="mobile-drawer-overlay">
+        <div class="mobile-drawer glass-panel" id="mobile-drawer">
+            <div class="mobile-drawer-header">
+                <span class="brand-name" style="display: flex; align-items: center; gap: 0.5rem;">
+                    <img src="./static/images/rit-logo.png" alt="RIT Logo" style="height: 28px; width: auto;">
+                    StudyShare 2.0
+                </span>
+                <button class="drawer-close-btn" id="drawer-close-btn" aria-label="Close menu">&times;</button>
+            </div>
+            <div class="mobile-drawer-links" id="spa-mobile-links"></div>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div class="toast-container" id="toast-container" aria-live="polite"></div>
+
+    <!-- Main SPA Content -->
+    <main class="main-content" id="spa-root"></main>
+
+    <!-- Global Footer -->
+    <footer class="app-footer">
+        <div class="container footer-inner">
+            <div class="footer-col">
+                <img src="./static/images/rit-logo.png" alt="Rajalakshmi Institute of Technology" class="footer-logo-img">
+                <div class="footer-logo">StudyShare 2.0</div>
+                <p class="footer-tagline">
+                    An intelligent, collaborative, and AI-powered academic resource management and learning platform for Rajalakshmi Institute of Technology.
+                </p>
+                <div style="font-size: 0.775rem; color: var(--color-graphite); margin-top: 0.75rem;">
+                    Offline RAG Engine Active • Multi-Tier Curriculum Alignment
+                </div>
+            </div>
+            <div class="footer-col">
+                <div class="footer-heading">Learning AI Tools</div>
+                <ul class="footer-links">
+                    <li><a href="#/coverage">Resource Gap Detector</a></li>
+                    <li><a href="#/pyq">PYQ Intelligence</a></li>
+                    <li><a href="#/quiz-history">Quiz Performance</a></li>
+                    <li><a href="#/concepts">Concept Explorer</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <div class="footer-heading">Academic Governance</div>
+                <ul class="footer-links">
+                    <li><a href="#/browse">Curriculum Explorer</a></li>
+                    <li><a href="#/upload">Faculty Contribution</a></li>
+                    <li><a href="#/search">Search Repository</a></li>
+                    <li><a href="#/doubts/1">Doubt Clustering</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="container footer-bottom">
+            <span>&copy; 2026 Rajalakshmi Institute of Technology — StudyShare Network.</span>
+            <span>Engineered for GPU Acceleration &amp; Fluid Motion</span>
+        </div>
+    </footer>
+
+    <script type="module" src="./spa-app.js"></script>
+</body>
+</html>

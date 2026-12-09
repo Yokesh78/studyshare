@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+
+{% block title %}Study Room & Margin Notes: {{ material.title }} — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;" class="animate-in">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                <span class="badge badge-pdf">Module H • Collaborative Study Room</span>
+                <span style="font-size: 0.85rem; color: var(--color-graphite);">{{ material.subject.name }} • Unit {{ material.unit or 1 }}</span>
+            </div>
+            <h1 class="hero-title" style="font-size: 2.25rem; margin-bottom: 0.35rem;">{{ material.title }}</h1>
+            <p style="color: var(--color-graphite); font-size: 0.95rem; margin: 0;">
+                Peer annotations, formula derivations, and community explanations preserving the original document.
+            </p>
+        </div>
+
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="{{ url_for('materials.material_detail', id=material.id) }}" class="btn btn-secondary btn-sm">
+                ← Material Details
+            </a>
+            <a href="{{ url_for('materials.view_material', id=material.id) }}" class="btn btn-primary btn-sm">
+                📖 Open Study Desk
+            </a>
+        </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: 320px 1fr; gap: 1.5rem; align-items: start;">
+        <!-- Left: Add New Annotation / Margin Note -->
+        <aside class="card glass-panel p-5 animate-in" style="border-radius: var(--radius-lg); position: sticky; top: 5.5rem;">
+            <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--color-ink); margin-bottom: 1rem;">
+                + Add Collaborative Note
+            </h3>
+
+            <form action="{{ url_for('collaborative.add_annotation', material_id=material.id) }}" method="POST">
+                <div class="form-group mb-3">
+                    <label class="form-label" style="font-size: 0.8rem;">Page Reference</label>
+                    <input type="number" name="page_number" class="form-input" value="1" min="1" required style="padding: 0.5rem;">
+                </div>
+
+                <div class="form-group mb-3">
+                    <label class="form-label" style="font-size: 0.8rem;">Annotation Category</label>
+                    <select name="annotation_type" class="form-select" style="padding: 0.5rem;">
+                        <option value="explanation">Explanation / Alternative Derivation</option>
+                        <option value="comment">Question / Discussion Point</option>
+                        <option value="report_error">Report Syllabus Discrepancy / Typo</option>
+                    </select>
+                </div>
+
+                <div class="form-group mb-3">
+                    <label class="form-label" style="font-size: 0.8rem;">Highlighted Quote / Excerpt (Optional)</label>
+                    <input type="text" name="selected_text" class="form-input" placeholder="e.g. In-place QuickSort partition..." style="padding: 0.5rem;">
+                </div>
+
+                <div class="form-group mb-4">
+                    <label class="form-label" style="font-size: 0.8rem;">Your Note / Explanation</label>
+                    <textarea name="content" class="form-textarea" rows="4" placeholder="Explain the concept clearly or suggest a correction..." required style="padding: 0.65rem;"></textarea>
+                </div>
+
+                <button type="submit" class="btn btn-primary w-full">Publish Margin Note</button>
+            </form>
+        </aside>
+
+        <!-- Right: Annotations Stream -->
+        <main style="display: flex; flex-direction: column; gap: 1rem;" class="animate-in">
+            {% if annotations %}
+                {% for note in annotations %}
+                    <div class="card glass-panel p-5" style="border-radius: var(--radius-lg); border-left: 4px solid {{ 'var(--color-error)' if note.annotation_type == 'report_error' else 'var(--color-focus)' }};">
+                        <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem;">
+                                <span class="badge {{ 'badge-pdf' if note.annotation_type == 'explanation' else ('badge-ppt' if note.annotation_type == 'comment' else 'badge-doc') }}" style="font-size: 0.75rem;">
+                                    {{ note.annotation_type | replace('_', ' ') | capitalize }}
+                                </span>
+                                <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-ink);">Page {{ note.page_number }}</span>
+                            </div>
+                            <span style="font-size: 0.75rem; color: var(--color-graphite);">{{ note.created_at.strftime('%b %d, %Y') }}</span>
+                        </div>
+
+                        {% if note.selected_text %}
+                            <div style="background: var(--color-paper); border-left: 2px solid var(--color-highlight); padding: 0.45rem 0.75rem; border-radius: var(--radius-xs); font-size: 0.825rem; font-style: italic; color: var(--color-graphite); margin-bottom: 0.75rem;">
+                                "{{ note.selected_text }}"
+                            </div>
+                        {% endif %}
+
+                        <p style="font-size: 0.925rem; color: var(--color-ink); line-height: 1.5; margin-bottom: 0.85rem;">
+                            {{ note.content }}
+                        </p>
+
+                        <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border-subtle); padding-top: 0.65rem; font-size: 0.8rem; color: var(--color-graphite);">
+                            <span>Contributed by: <strong>{{ note.user.name }}</strong> ({{ note.user.role | capitalize }})</span>
+                            <button type="button" class="btn btn-ghost btn-sm" onclick="upvoteNote({{ note.id }}, this)" style="padding: 0.2rem 0.5rem; font-size: 0.775rem;">
+                                👏 Helpful (<span id="upvotes-{{ note.id }}">{{ note.upvotes }}</span>)
+                            </button>
+                        </div>
+                    </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state-box" style="padding: 3rem;">
+                    <div class="empty-state-icon">💡</div>
+                    <h3>No community margin notes yet</h3>
+                    <p style="margin-top: 0.5rem;">Add the first concept explanation or formula breakdown on this document using the form on the left.</p>
+                </div>
+            {% endif %}
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    async function upvoteNote(noteId, btnEl) {
+        try {
+            const resp = await fetch(`/collaborate/upvote/${noteId}`, { method: 'POST' });
+            const data = await resp.json();
+            if (data.success) {
+                document.getElementById(`upvotes-${noteId}`).textContent = data.upvotes;
+                btnEl.style.color = 'var(--color-success)';
+            }
+        } catch (err) {
+            console.error(err);
+        }
+    }
+</script>
+{% endblock %}

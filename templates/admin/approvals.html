@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block title %}Pending Approvals - Admin - StudyShare{% endblock %}
+
+{% block content %}
+<div class="admin-page container py-5">
+    <div class="mb-4">
+        <a href="{{ url_for('admin.admin_dashboard') }}" class="text-sm text-graphite hover:text-focus text-decoration-none">← Back to Dashboard</a>
+    </div>
+
+    <div class="page-header mb-6 animate-in flex items-center gap-3">
+        <h1 class="text-ink text-3xl font-bold">Pending approvals</h1>
+        {% if pending_materials %}
+            <span class="bg-highlight text-ink text-sm font-bold px-3 py-1 rounded-full">{{ pending_materials|length }}</span>
+        {% endif %}
+    </div>
+
+    {% if pending_materials %}
+        <div class="space-y-6">
+            {% for material in pending_materials %}
+                <div class="card glass-effect p-6 animate-in stagger" style="animation-delay: {{ loop.index0 * 0.1 }}s">
+                    <div class="flex flex-col md:flex-row justify-between gap-6">
+                        <div class="flex-grow">
+                            <div class="flex items-center gap-3 mb-2">
+                                <span class="badge">{{ material.file_type|upper }}</span>
+                                <h2 class="text-xl font-bold text-ink m-0">{{ material.title }}</h2>
+                            </div>
+                            
+                            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4 text-sm bg-gray-50 p-3 rounded-lg">
+                                <div>
+                                    <span class="block text-graphite text-xs uppercase tracking-wider mb-1">Uploader</span>
+                                    <span class="font-medium text-ink">{{ material.uploader.name }}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-graphite text-xs uppercase tracking-wider mb-1">Department</span>
+                                    <span class="font-medium text-ink">{{ material.subject.department.code }}</span>
+                                </div>
+                                <div>
+                                    <span class="block text-graphite text-xs uppercase tracking-wider mb-1">Subject</span>
+                                    <span class="font-medium text-ink">{{ material.subject.name }} (Sem {{ material.subject.semester }})</span>
+                                </div>
+                                <div>
+                                    <span class="block text-graphite text-xs uppercase tracking-wider mb-1">Date</span>
+                                    <span class="font-medium text-ink">{{ material.upload_date.strftime('%Y-%m-%d %H:%M') }}</span>
+                                </div>
+                            </div>
+                            
+                            <div class="mb-4">
+                                <h3 class="text-sm font-semibold text-ink mb-1">Description</h3>
+                                <p class="text-sm text-graphite">{{ material.description or "No description provided." }}</p>
+                            </div>
+                            
+                            <a href="{{ url_for('materials.download', id=material.id) }}" class="text-sm font-medium text-focus hover:underline" target="_blank">Download to review file ({{ (material.file_size / 1024 / 1024)|round(2) }} MB)</a>
+                        </div>
+                        
+                        <div class="flex md:flex-col gap-3 min-w-[150px] justify-center md:justify-start border-t md:border-t-0 md:border-l border-gray-100 pt-4 md:pt-0 md:pl-6">
+                            <form action="{{ url_for('admin.approve', id=material.id) }}" method="POST" class="w-full">
+                                <button type="submit" class="btn btn-primary w-full">Approve</button>
+                            </form>
+                            <form action="{{ url_for('admin.reject', id=material.id) }}" method="POST" class="w-full">
+                                <button type="submit" class="btn btn-danger w-full bg-error text-white hover:bg-red-700 border-none">Reject</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="card glass-effect p-12 text-center animate-in">
+            <div class="text-5xl mb-4">🎉</div>
+            <h2 class="text-2xl font-bold text-ink mb-2">All caught up</h2>
+            <p class="text-graphite">No materials pending review right now. Good job!</p>
+        </div>
+    {% endif %}
+</div>
+{% endblock %}

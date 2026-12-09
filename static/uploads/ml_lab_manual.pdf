@@ -1,0 +1,4 @@
+=== StudyShare Educational Repository ===
+Title: Machine Learning - Neural Networks & Backpropagation Lab Manual
+Subject ID: 17
+Practical lab exercises in Python with PyTorch/NumPy. Includes forward pass math, gradient descent formulas, and loss function derivations.

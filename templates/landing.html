@@ -1,0 +1,117 @@
+{% extends "base.html" %}
+
+{% block title %}StudyShare 2.0 — Intelligent Academic Resource & Learning Platform{% endblock %}
+
+{% block content %}
+<div class="container py-5">
+    <!-- Hero Section -->
+    <div class="text-center animate-in mb-8" style="max-width: 840px; margin: 0 auto 3.5rem;">
+        <img src="{{ url_for('static', filename='images/rit-logo.png') }}" alt="Rajalakshmi Institute of Technology" style="height: 76px; width: auto; object-fit: contain; margin: 0 auto 1.25rem; display: block;">
+        <span class="badge badge-pdf" style="font-size: 0.85rem; padding: 0.4rem 1rem; margin-bottom: 1rem;">
+            Academic Platform 2.0 • AI-Powered Curriculum
+        </span>
+        <h1 class="hero-title" style="font-size: 3.25rem; line-height: 1.15; margin-bottom: 1.25rem;">
+            The Intelligent Learning Platform for University Students
+        </h1>
+        <p style="font-size: 1.15rem; color: var(--color-graphite); line-height: 1.6; margin-bottom: 2rem;">
+            Go beyond standard PDF sharing. Ask questions directly to your study notes, generate curriculum quizzes, analyze previous-year exam patterns, and discover missing syllabus materials.
+        </p>
+        <div style="display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap;">
+            <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-lg btn-magnetic" style="padding: 0.85rem 2rem; font-size: 1.05rem;">
+                Launch StudyShare
+            </a>
+            <a href="{{ url_for('materials.browse') }}" class="btn btn-secondary btn-lg" style="padding: 0.85rem 1.75rem; font-size: 1.05rem;">
+                Browse Curricula
+            </a>
+        </div>
+    </div>
+
+    <!-- Core Capabilities Grid (Modules A - J) -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
+        <!-- Feature 1: AI Assistant -->
+        <div class="card glass-panel p-6 animate-in" style="border-radius: var(--radius-lg);">
+            <div style="font-size: 2.25rem; margin-bottom: 0.75rem;">🤖</div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+                AI Document Assistant
+            </h3>
+            <p style="font-size: 0.875rem; color: var(--color-graphite); line-height: 1.5; margin-bottom: 1rem;">
+                Chat with lecture notes and textbooks using Retrieval-Augmented Generation (RAG). Every answer provides verified citations and exact page numbers.
+            </p>
+            <span style="font-size: 0.775rem; font-weight: 600; color: var(--color-focus);">Strict Academic Grounding</span>
+        </div>
+
+        <!-- Feature 2: Quiz Generator -->
+        <div class="card glass-panel p-6 animate-in" style="border-radius: var(--radius-lg); animation-delay: 0.1s;">
+            <div style="font-size: 2.25rem; margin-bottom: 0.75rem;">🎯</div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+                Automated Quiz Engine
+            </h3>
+            <p style="font-size: 0.875rem; color: var(--color-graphite); line-height: 1.5; margin-bottom: 1rem;">
+                Synthesize interactive multiple-choice, true/false, and fill-in-the-blank practice tests straight from course PDFs with instant score evaluation.
+            </p>
+            <span style="font-size: 0.775rem; font-weight: 600; color: var(--color-success);">Adaptive Difficulty Levels</span>
+        </div>
+
+        <!-- Feature 3: PYQ Intelligence -->
+        <div class="card glass-panel p-6 animate-in" style="border-radius: var(--radius-lg); animation-delay: 0.2s;">
+            <div style="font-size: 2.25rem; margin-bottom: 0.75rem;">📑</div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+                Question Paper Analytics
+            </h3>
+            <p style="font-size: 0.875rem; color: var(--color-graphite); line-height: 1.5; margin-bottom: 1rem;">
+                Uncover historical exam trends. See topic frequency, repeated question occurrences across years, and unit-wise marks distribution.
+            </p>
+            <span style="font-size: 0.775rem; font-weight: 600; color: var(--color-highlight);">Historical Pattern Analysis</span>
+        </div>
+
+        <!-- Feature 4: Resource Gap Detector -->
+        <div class="card glass-panel p-6 animate-in" style="border-radius: var(--radius-lg); animation-delay: 0.3s;">
+            <div style="font-size: 2.25rem; margin-bottom: 0.75rem;">📊</div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+                Resource Gap Detector
+            </h3>
+            <p style="font-size: 0.875rem; color: var(--color-graphite); line-height: 1.5; margin-bottom: 1rem;">
+                Real-time curriculum coverage metrics. Instantly identify subjects and syllabus units lacking lecture notes, question papers, or verified materials.
+            </p>
+            <span style="font-size: 0.775rem; font-weight: 600; color: var(--color-ink);">Transparent Coverage Formula</span>
+        </div>
+
+        <!-- Feature 5: Trust Score -->
+        <div class="card glass-panel p-6 animate-in" style="border-radius: var(--radius-lg); animation-delay: 0.4s;">
+            <div style="font-size: 2.25rem; margin-bottom: 0.75rem;">🛡️</div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+                Resource Trust Score (0-100)
+            </h3>
+            <p style="font-size: 0.875rem; color: var(--color-graphite); line-height: 1.5; margin-bottom: 1rem;">
+                Every document receives an objective quality rating based on faculty verification, text readability, syllabus completeness, and peer feedback.
+            </p>
+            <span style="font-size: 0.775rem; font-weight: 600; color: var(--color-success);">Anti-Plagiarism & Duplicate Check</span>
+        </div>
+
+        <!-- Feature 6: Collaborative Notes -->
+        <div class="card glass-panel p-6 animate-in" style="border-radius: var(--radius-lg); animation-delay: 0.5s;">
+            <div style="font-size: 2.25rem; margin-bottom: 0.75rem;">💡</div>
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+                Collaborative Margin Notes
+            </h3>
+            <p style="font-size: 0.875rem; color: var(--color-graphite); line-height: 1.5; margin-bottom: 1rem;">
+                Study alongside batchmates. Add margin explanations, highlight key derivations, submit doubts, and receive verified answers from faculty.
+            </p>
+            <span style="font-size: 0.775rem; font-weight: 600; color: var(--color-focus);">Peer Learning & Faculty Moderation</span>
+        </div>
+    </div>
+
+    <!-- Quick Access Demo Accounts Card -->
+    <div class="card glass-panel p-6 animate-in text-center" style="max-width: 650px; margin: 0 auto; border-radius: var(--radius-xl); box-shadow: var(--shadow-card);">
+        <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+            Ready to Explore the Platform?
+        </h3>
+        <p style="font-size: 0.875rem; color: var(--color-graphite); margin-bottom: 1.25rem;">
+            Use pre-configured credentials for Student (Yokesh. P) or Faculty (Thiruvishnu.M) with 1-click login.
+        </p>
+        <a href="{{ url_for('auth.login') }}" class="btn btn-primary btn-magnetic" style="padding: 0.75rem 2rem;">
+            Go to Sign In
+        </a>
+    </div>
+</div>
+{% endblock %}

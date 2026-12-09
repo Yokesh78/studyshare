@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+
+{% block title %}Create Account — StudyShare Academic Repository{% endblock %}
+
+{% block content %}
+<div class="auth-page container">
+    <div class="auth-card animate-in" style="max-width: 480px;">
+        <div class="auth-header">
+            <div class="auth-brand-badge">🎓</div>
+            <h1 class="auth-title">Create your account</h1>
+            <p class="auth-subtitle">Join your university peers and faculty on StudyShare</p>
+        </div>
+        
+        <form action="{{ url_for('auth.register') }}" method="POST">
+            <div class="form-group">
+                <label for="name" class="form-label">Full Name</label>
+                <input type="text" id="name" name="name" class="form-input" required 
+                       placeholder="e.g. Yokesh Ramanathan" autofocus>
+            </div>
+
+            <div class="form-group">
+                <label for="register_number" class="form-label">Student Register / Roll Number</label>
+                <input type="text" id="register_number" name="register_number" class="form-input" required 
+                       placeholder="e.g. 21CS108">
+            </div>
+            
+            <div class="form-group">
+                <label for="email" class="form-label">University Email Address</label>
+                <input type="email" id="email" name="email" class="form-input" required 
+                       placeholder="student@university.edu">
+            </div>
+
+            <div class="form-group">
+                <label for="department" class="form-label">Department / Branch</label>
+                <select id="department" name="department" class="form-select" required>
+                    <option value="" disabled selected>Select your engineering branch</option>
+                    {% for dept in departments %}
+                        <option value="{{ dept.name }}">{{ dept.name }} ({{ dept.code }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            
+            <div class="form-group">
+                <label for="password" class="form-label">Password</label>
+                <input type="password" id="password" name="password" class="form-input" required 
+                       placeholder="Minimum 6 characters">
+            </div>
+
+            <div class="form-group">
+                <label for="confirm_password" class="form-label">Confirm Password</label>
+                <input type="password" id="confirm_password" name="confirm_password" class="form-input" required 
+                       placeholder="Re-enter password">
+            </div>
+            
+            <button type="submit" class="btn btn-primary" style="width: 100%; margin-top: 0.75rem; padding: 0.85rem;">
+                Create student account
+            </button>
+        </form>
+        
+        <div class="auth-footer">
+            <span>Already have an account?</span>
+            <a href="{{ url_for('auth.login') }}" style="font-weight: 600; margin-left: 0.25rem;">Sign in</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

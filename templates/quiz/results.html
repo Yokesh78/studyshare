@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+
+{% block title %}Quiz Scorecard — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div style="max-width: 760px; margin: 0 auto;">
+        
+        <!-- Scorecard Banner -->
+        <div class="card glass-panel p-6 animate-in text-center mb-6" style="border-radius: var(--radius-xl); box-shadow: var(--shadow-card);">
+            <span class="badge badge-pdf" style="margin-bottom: 0.75rem;">Quiz Completed</span>
+            <h1 style="font-size: 2.25rem; font-weight: 800; color: var(--color-ink); margin-bottom: 0.5rem;">
+                {{ attempt.quiz.title }}
+            </h1>
+            
+            <div style="display: flex; justify-content: center; align-items: baseline; gap: 0.5rem; margin: 1.5rem 0 0.5rem;">
+                <span style="font-size: 3.75rem; font-weight: 800; color: {{ 'var(--color-success)' if attempt.percentage >= 70 else ('#B45309' if attempt.percentage >= 40 else 'var(--color-error)') }};">
+                    {{ attempt.score }}
+                </span>
+                <span style="font-size: 1.5rem; color: var(--color-graphite); font-weight: 600;">/ {{ attempt.total_questions }}</span>
+                <span style="font-size: 1.25rem; font-weight: 700; margin-left: 0.5rem; color: var(--color-ink);">
+                    ({{ attempt.percentage }}%)
+                </span>
+            </div>
+
+            <p style="color: var(--color-graphite); font-size: 0.95rem; margin-bottom: 1.5rem;">
+                {% if attempt.percentage >= 80 %}
+                    🎉 Outstanding mastery! You have demonstrated strong comprehension of this syllabus unit.
+                {% elif attempt.percentage >= 50 %}
+                    👍 Good effort! Review the detailed explanations below to polish key concepts.
+                {% else %}
+                    📚 Needs attention. We recommend reviewing the curriculum document and retaking the practice check.
+                {% endif %}
+            </p>
+
+            <div style="display: flex; justify-content: center; gap: 0.75rem; flex-wrap: wrap;">
+                <a href="{{ url_for('quiz.generate_view', material_id=attempt.quiz.material_id) }}" class="btn btn-primary">
+                    Retake Practice Quiz
+                </a>
+                <a href="{{ url_for('materials.material_detail', id=attempt.quiz.material_id) }}" class="btn btn-secondary">
+                    Back to Study Material
+                </a>
+                <a href="{{ url_for('quiz.history') }}" class="btn btn-ghost" style="border: 1px solid var(--color-border);">
+                    My Performance History
+                </a>
+            </div>
+        </div>
+
+        <!-- Question-by-Question Breakdown -->
+        <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--color-ink); margin-bottom: 1.25rem;">
+            Detailed Answers & Academic Explanations
+        </h2>
+
+        <div style="display: flex; flex-direction: column; gap: 1rem;">
+            {% for ans in attempt.answers %}
+                <div class="card glass-panel p-5 animate-in" style="border-radius: var(--radius-lg); border-left: 4px solid {{ 'var(--color-success)' if ans.is_correct else 'var(--color-error)' }};">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                        <span style="font-size: 0.8rem; font-weight: 700; color: var(--color-graphite); text-transform: uppercase;">
+                            Question {{ loop.index }}
+                        </span>
+                        <span class="badge" style="background: {{ 'rgba(30, 126, 78, 0.15)' if ans.is_correct else 'rgba(220, 38, 38, 0.15)' }}; color: {{ 'var(--color-success)' if ans.is_correct else 'var(--color-error)' }}; font-weight: 700;">
+                            {{ '✓ Correct (+1)' if ans.is_correct else '✗ Incorrect (0)' }}
+                        </span>
+                    </div>
+
+                    <h3 style="font-size: 1.05rem; font-weight: 600; color: var(--color-ink); margin-bottom: 1rem;">
+                        {{ ans.question.question_text }}
+                    </h3>
+
+                    <div style="font-size: 0.875rem; margin-bottom: 0.5rem;">
+                        <span style="color: var(--color-graphite);">Your Answer:</span> 
+                        <strong style="color: {{ 'var(--color-success)' if ans.is_correct else 'var(--color-error)' }};">
+                            {{ ans.user_answer }}
+                        </strong>
+                    </div>
+
+                    {% if not ans.is_correct %}
+                        <div style="font-size: 0.875rem; margin-bottom: 0.75rem;">
+                            <span style="color: var(--color-graphite);">Correct Answer:</span> 
+                            <strong style="color: var(--color-success);">{{ ans.question.correct_answer }}</strong>
+                        </div>
+                    {% endif %}
+
+                    {% if ans.explanation %}
+                        <div style="margin-top: 0.75rem; padding: 0.75rem; background: var(--color-paper); border-radius: var(--radius-sm); font-size: 0.825rem; color: var(--color-ink); line-height: 1.5;">
+                            <strong>Curriculum Explanation:</strong> {{ ans.explanation }}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard — StudyShare 2.0 Academic Platform{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Hero Banner -->
+    <div class="dashboard-hero animate-in mb-6">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem;">
+            <div>
+                <h1>Welcome back, {{ current_user.name }}</h1>
+                <p>{{ current_user.department }} • {{ current_user.role | capitalize }} (Roll No: {{ current_user.register_number or '21CS101' }})</p>
+            </div>
+            <div style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+                <a href="{{ url_for('academic_intelligence.coverage_dashboard') }}" class="btn btn-secondary btn-sm">
+                    <span>📊</span> Resource Gap Detector
+                </a>
+                <a href="{{ url_for('pyq.all_papers') }}" class="btn btn-secondary btn-sm">
+                    <span>📑</span> Question Paper Intelligence
+                </a>
+                <a href="{{ url_for('materials.upload') }}" class="btn btn-primary btn-sm btn-magnetic">
+                    <span>📤</span> Upload Material
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Learning & AI Activity Metrics -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8 animate-in" style="animation-delay: 0.05s;">
+        <div class="stat-metric-card" style="border-left: 4px solid var(--color-focus);">
+            <div class="stat-label">Practice Quizzes Completed</div>
+            <div class="stat-value" style="color: var(--color-focus);">{{ total_quizzes }}</div>
+            <div style="font-size: 0.775rem; color: var(--color-graphite); margin-top: 0.25rem;">
+                {% if total_quizzes > 0 %}<a href="{{ url_for('quiz.history') }}">View Scorecards →</a>{% else %}Take your first quiz!{% endif %}
+            </div>
+        </div>
+
+        <div class="stat-metric-card" style="border-left: 4px solid var(--color-success);">
+            <div class="stat-label">Average Quiz Accuracy</div>
+            <div class="stat-value" style="color: var(--color-success);">{{ avg_quiz_score }}%</div>
+            <div style="font-size: 0.775rem; color: var(--color-graphite); margin-top: 0.25rem;">Adaptive AI evaluation</div>
+        </div>
+
+        <div class="stat-metric-card" style="border-left: 4px solid var(--color-highlight);">
+            <div class="stat-label">Exam Question Papers</div>
+            <div class="stat-value" style="color: #B45309;">{{ total_pyqs }}</div>
+            <div style="font-size: 0.775rem; color: var(--color-graphite); margin-top: 0.25rem;">
+                <a href="{{ url_for('pyq.all_papers') }}">Analyze PYQ Trends →</a>
+            </div>
+        </div>
+
+        <div class="stat-metric-card" style="border-left: 4px solid var(--color-ink);">
+            <div class="stat-label">Curriculum Study Materials</div>
+            <div class="stat-value">{{ recent_materials | length }} Available</div>
+            <div style="font-size: 0.775rem; color: var(--color-graphite); margin-top: 0.25rem;">
+                <a href="{{ url_for('materials.browse') }}">Browse Syllabus →</a>
+            </div>
+        </div>
+    </div>
+
+    <!-- Admin Overview (Only visible to Admin) -->
+    {% if current_user.role == 'admin' %}
+    <section class="dashboard-section animate-in">
+        <div class="section-title-wrap">
+            <h2 class="section-title">Institutional Overview & Governance</h2>
+            <a href="{{ url_for('admin.approvals') }}" class="section-action-link">
+                Review queue ({{ pending_count }} pending)
+            </a>
+        </div>
+        <div class="dashboard-stats-grid">
+            <div class="stat-metric-card" style="border-left: 4px solid var(--color-highlight);">
+                <div class="stat-label">Pending Reviews</div>
+                <div class="stat-value" style="color: #B45309;">{{ pending_count }}</div>
+            </div>
+            <div class="stat-metric-card">
+                <div class="stat-label">Registered Students & Faculty</div>
+                <div class="stat-value">{{ total_users }}</div>
+            </div>
+            <div class="stat-metric-card">
+                <div class="stat-label">Approved Study Materials</div>
+                <div class="stat-value">{{ total_materials }}</div>
+            </div>
+            <div class="stat-metric-card">
+                <div class="stat-label">Total Downloads</div>
+                <div class="stat-value">{{ total_downloads }}</div>
+            </div>
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Section 1: Department Curriculum Resources with AI Quick-Triggers -->
+    <section class="dashboard-section animate-in">
+        <div class="section-title-wrap">
+            <h2 class="section-title">Verified Curriculum Materials in {{ current_user.department }}</h2>
+            <a href="{{ url_for('materials.browse') }}" class="section-action-link">Browse all departments</a>
+        </div>
+        
+        {% if recent_materials %}
+            <div class="grid-4">
+                {% for mat in recent_materials %}
+                    <div class="card material-card tilt-3d" data-type="{{ mat.file_type }}" style="display: flex; flex-direction: column; justify-content: space-between;">
+                        <div>
+                            <div class="card-header">
+                                <span class="badge badge-{{ mat.file_type }}">{{ mat.file_type | upper }}</span>
+                                {% if mat.unit %}
+                                    <span class="unit-tag">Unit {{ mat.unit }}</span>
+                                {% endif %}
+                                <span class="badge" style="background: var(--color-highlight-faint); color: #B45309; font-weight: 700; font-size: 0.72rem;">
+                                    🛡️ {{ mat.trust_score_val }}/100
+                                </span>
+                            </div>
+                            <div class="card-body">
+                                <h3 class="material-title">
+                                    <a href="{{ url_for('materials.material_detail', id=mat.id) }}">{{ mat.title }}</a>
+                                </h3>
+                                <div class="material-subject">{{ mat.subject.name }}</div>
+                            </div>
+                        </div>
+
+                        <div>
+                            <!-- AI Learning Action Bar -->
+                            <div style="display: flex; gap: 0.35rem; margin: 0.75rem 0; padding: 0.4rem; background: var(--color-paper); border-radius: var(--radius-xs); border: 1px solid var(--color-border-subtle);">
+                                <a href="{{ url_for('ai_assistant.assistant_view', material_id=mat.id) }}" class="btn btn-ghost btn-sm" style="flex: 1; padding: 0.25rem; font-size: 0.75rem; justify-content: center;" title="Ask AI about this document">
+                                    🤖 Ask AI
+                                </a>
+                                <a href="{{ url_for('quiz.generate_view', material_id=mat.id) }}" class="btn btn-ghost btn-sm" style="flex: 1; padding: 0.25rem; font-size: 0.75rem; justify-content: center;" title="Generate practice quiz">
+                                    🎯 Quiz
+                                </a>
+                                <a href="{{ url_for('materials.view_material', id=mat.id) }}" class="btn btn-ghost btn-sm" style="flex: 1; padding: 0.25rem; font-size: 0.75rem; justify-content: center;" title="Open interactive study desk">
+                                    📖 Study
+                                </a>
+                            </div>
+
+                            <div class="material-footer">
+                                <span>⭐ {{ "%.1f" | format(mat.average_rating) if mat.average_rating else "5.0" }}</span>
+                                <span>📥 {{ mat.download_count }} downloads</span>
+                            </div>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state-box">
+                <div class="empty-state-icon">📚</div>
+                <h3>No materials uploaded for your department yet</h3>
+                <p style="margin-top: 0.5rem;">Be the first to share notes, assignments, or question papers.</p>
+                <a href="{{ url_for('materials.upload') }}" class="btn btn-primary" style="margin-top: 1rem;">
+                    Upload curriculum notes
+                </a>
+            </div>
+        {% endif %}
+    </section>
+
+    <!-- Section 2: Active Student Doubts & Faculty Explanations -->
+    {% if active_doubts %}
+    <section class="dashboard-section animate-in">
+        <div class="section-title-wrap">
+            <h2 class="section-title">Curriculum Doubts & Concept Inquiries</h2>
+            <a href="{{ url_for('academic_intelligence.doubts_view', subject_id=active_doubts[0].subject_id) }}" class="section-action-link">Explore all discussions</a>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {% for cluster in active_doubts %}
+                <div class="card glass-panel p-5" style="border-radius: var(--radius-md);">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
+                        <h4 style="font-weight: 700; font-size: 1.05rem; color: var(--color-ink); margin: 0;">{{ cluster.topic_name }}</h4>
+                        <span class="badge badge-ppt" style="font-size: 0.72rem;">{{ cluster.doubt_count }} question(s)</span>
+                    </div>
+                    <div style="font-size: 0.8rem; color: var(--color-graphite); margin-bottom: 0.75rem;">
+                        {{ cluster.subject.name }} • Unit {{ cluster.unit }}
+                    </div>
+                    {% if cluster.teacher_response %}
+                        <div style="background: rgba(30, 126, 78, 0.08); border-left: 3px solid var(--color-success); padding: 0.6rem 0.85rem; border-radius: var(--radius-xs); font-size: 0.825rem; color: var(--color-ink);">
+                            <strong style="color: var(--color-success);">Faculty Response ({{ cluster.teacher.name if cluster.teacher else 'Faculty' }}):</strong> {{ cluster.teacher_response }}
+                        </div>
+                    {% else %}
+                        <div style="font-size: 0.8rem; color: var(--color-graphite-light); font-style: italic;">
+                            Pending faculty verification review.
+                        </div>
+                    {% endif %}
+                </div>
+            {% endfor %}
+        </div>
+    </section>
+    {% endif %}
+
+    <!-- Section 3: Bookmarked for Revision -->
+    <section class="dashboard-section animate-in">
+        <div class="section-title-wrap">
+            <h2 class="section-title">Bookmarked for Revision</h2>
+        </div>
+        
+        {% if favourites %}
+            <div class="grid-4">
+                {% for fav in favourites %}
+                    {% set mat = fav.material %}
+                    <div class="card material-card tilt-3d" data-type="{{ mat.file_type }}">
+                        <div class="card-header">
+                            <span class="badge badge-{{ mat.file_type }}">{{ mat.file_type | upper }}</span>
+                            <span style="font-size: 0.85rem;">❤️</span>
+                        </div>
+                        <div class="card-body">
+                            <h3 class="material-title">
+                                <a href="{{ url_for('materials.material_detail', id=mat.id) }}">{{ mat.title }}</a>
+                            </h3>
+                            <div class="material-subject">{{ mat.subject.name }}</div>
+                        </div>
+                        <div class="material-footer">
+                            <span>⭐ {{ "%.1f" | format(mat.average_rating) if mat.average_rating else "5.0" }}</span>
+                            <span>📥 {{ mat.download_count }} downloads</span>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-state-box">
+                <div class="empty-state-icon">🤍</div>
+                <h3>No bookmarked materials</h3>
+                <p style="margin-top: 0.5rem;">Click the heart icon on any study material to save it for quick revision before exams.</p>
+                <a href="{{ url_for('materials.browse') }}" class="btn btn-secondary" style="margin-top: 1rem;">
+                    Explore repository
+                </a>
+            </div>
+        {% endif %}
+    </section>
+</div>
+{% endblock %}

@@ -1,0 +1,114 @@
+{% extends "base.html" %}
+
+{% block title %}Manage Subjects - Admin - StudyShare{% endblock %}
+
+{% block content %}
+<div class="admin-page container py-5">
+    <div class="mb-4">
+        <a href="{{ url_for('admin.admin_dashboard') }}" class="text-sm text-graphite hover:text-focus text-decoration-none">← Back to Dashboard</a>
+    </div>
+
+    <div class="page-header mb-8 animate-in">
+        <h1 class="text-ink text-3xl font-bold">Manage Subjects</h1>
+        <p class="text-graphite mt-1">Add new departments and subjects to the curriculum.</p>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 mb-10">
+        <!-- Add Department Form -->
+        <div class="card glass-effect p-6 animate-in" style="animation-delay: 0.1s;">
+            <h2 class="text-xl font-bold text-ink mb-4 border-b border-gray-100 pb-3">Add Department</h2>
+            <form action="{{ url_for('admin.add_department') }}" method="POST">
+                <div class="form-group mb-4">
+                    <label for="dept_name" class="form-label text-ink font-medium">Department Name</label>
+                    <input type="text" id="dept_name" name="name" class="form-input w-full" required placeholder="e.g. Computer Science Engineering">
+                </div>
+                <div class="form-group mb-6">
+                    <label for="dept_code" class="form-label text-ink font-medium">Department Code</label>
+                    <input type="text" id="dept_code" name="code" class="form-input w-full" required placeholder="e.g. CSE">
+                </div>
+                <button type="submit" class="btn btn-secondary w-full">Add department</button>
+            </form>
+        </div>
+
+        <!-- Add Subject Form -->
+        <div class="card glass-effect p-6 animate-in" style="animation-delay: 0.2s;">
+            <h2 class="text-xl font-bold text-ink mb-4 border-b border-gray-100 pb-3">Add Subject</h2>
+            <form action="{{ url_for('admin.add_subject') }}" method="POST">
+                <div class="form-group mb-4">
+                    <label for="subject_name" class="form-label text-ink font-medium">Subject Name</label>
+                    <input type="text" id="subject_name" name="name" class="form-input w-full" required placeholder="e.g. Data Structures">
+                </div>
+                <div class="grid grid-cols-2 gap-4 mb-6">
+                    <div class="form-group">
+                        <label for="department_id" class="form-label text-ink font-medium">Department</label>
+                        <select id="department_id" name="department_id" class="form-select w-full" required>
+                            <option value="" disabled selected>Select</option>
+                            {% for dept in departments %}
+                                <option value="{{ dept.id }}">{{ dept.code }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="semester" class="form-label text-ink font-medium">Semester</label>
+                        <select id="semester" name="semester" class="form-select w-full" required>
+                            <option value="" disabled selected>Select</option>
+                            {% for i in range(1, 9) %}
+                                <option value="{{ i }}">{{ i }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary w-full">Add subject</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Existing Curriculum List -->
+    <div class="card glass-effect p-6 animate-in" style="animation-delay: 0.3s;">
+        <h2 class="text-xl font-bold text-ink mb-6">Existing Curriculum</h2>
+        
+        {% if departments %}
+            <div class="space-y-8">
+                {% for dept in departments %}
+                    <div class="department-block">
+                        <div class="flex items-center gap-3 mb-4 bg-gray-50 p-3 rounded-lg border border-gray-100">
+                            <h3 class="text-lg font-bold text-ink m-0">{{ dept.name }}</h3>
+                            <span class="bg-gray-200 text-graphite text-xs font-bold px-2 py-1 rounded">{{ dept.code }}</span>
+                        </div>
+                        
+                        {% set ns = namespace(has_subjects=false) %}
+                        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pl-4">
+                            {% for sem in range(1, 9) %}
+                                {% set sem_subjects = [] %}
+                                {% for sub in dept.subjects %}
+                                    {% if sub.semester == sem %}
+                                        {% set _ = sem_subjects.append(sub) %}
+                                    {% endif %}
+                                {% endfor %}
+                                
+                                {% if sem_subjects %}
+                                    {% set ns.has_subjects = true %}
+                                    <div class="border border-gray-100 rounded-lg p-3">
+                                        <h4 class="text-sm font-semibold text-focus mb-2 border-b border-gray-50 pb-1">Semester {{ sem }}</h4>
+                                        <ul class="list-disc pl-4 text-sm text-graphite m-0 space-y-1">
+                                            {% for sub in sem_subjects %}
+                                                <li>{{ sub.name }}</li>
+                                            {% endfor %}
+                                        </ul>
+                                    </div>
+                                {% endif %}
+                            {% endfor %}
+                        </div>
+                        
+                        {% if not ns.has_subjects %}
+                            <p class="text-sm text-graphite pl-4 italic">No subjects added for this department yet.</p>
+                        {% endif %}
+                    </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <p class="text-graphite text-center py-6">No departments exist yet. Add one above.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

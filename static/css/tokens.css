@@ -1,0 +1,106 @@
+/* StudyShare Design Tokens & Motion Parameters */
+:root {
+  /* ==========================================================================
+     1. Color Palette (Education-grounded, Anti-cliche)
+     ========================================================================== */
+  --color-ink: #1B2A4A;          /* Deep Oxford Ink - Primary text & structural weight */
+  --color-ink-light: #2D3F66;    /* Soft Navy - Interactive hover */
+  --color-ink-faint: rgba(27, 42, 74, 0.06);
+  --color-paper: #FAFAF6;        /* Warm Ivory Parchment - Background */
+  --color-paper-elevated: #FFFFFF; /* Pure Card Paper */
+  --color-paper-dark: #F2F1EA;   /* Secondary Canvas */
+  --color-highlight: #E8A838;    /* Amber Highlighter - Accents, delight, primary CTA */
+  --color-highlight-hover: #D69627;
+  --color-highlight-faint: rgba(232, 168, 56, 0.12);
+  --color-graphite: #5A6273;     /* Graphite Pencil - Secondary text */
+  --color-graphite-light: #8E95A5;
+  --color-border: rgba(27, 42, 74, 0.12);
+  --color-border-subtle: rgba(27, 42, 74, 0.06);
+  
+  /* Semantic accents */
+  --color-success: #1E7E4E;      /* Forest Emerald - Approved status, downloads */
+  --color-success-bg: rgba(30, 126, 78, 0.1);
+  --color-focus: #2563EB;        /* Academic Cobalt - Keyboard focus, links */
+  --color-error: #DC2626;        /* Crimson Red - Errors, rejections */
+  --color-error-bg: rgba(220, 38, 38, 0.1);
+
+  /* File type distinctive palette */
+  --color-pdf: #DC2626;
+  --color-ppt: #D97706;
+  --color-doc: #2563EB;
+
+  /* ==========================================================================
+     2. Apple Fluid Motion & Easing Curves (Emil Kowalski / WWDC 2018)
+     ========================================================================== */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);             /* Responsive UI entry/exit */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);         /* Morphing on-screen movement */
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);          /* iOS-grade bottom sheet/modal */
+  --ease-spring-snappy: cubic-bezier(0.25, 1, 0.5, 1);     /* Damping 1.0 critical settle */
+  --ease-spring-bouncy: cubic-bezier(0.34, 1.56, 0.64, 1); /* Momentum flick feedback */
+  --ease-apple-default: cubic-bezier(0.2, 0.9, 0.4, 1);
+
+  /* Standard Durations (Under 300ms for common UI) */
+  --duration-instant: 100ms;     /* Button press feedback */
+  --duration-quick: 160ms;       /* Tooltips, toggles, badges */
+  --duration-base: 240ms;        /* Dropdowns, cards, filters */
+  --duration-deliberate: 300ms;  /* Modals, drawers, reveals */
+  --duration-modal: 360ms;
+
+  /* ==========================================================================
+     3. Translucent Materials & Depth (Apple Glass System)
+     ========================================================================== */
+  --material-ultra-thin: rgba(250, 250, 246, 0.55);
+  --material-thin: rgba(255, 255, 255, 0.72);
+  --material-regular: rgba(255, 255, 255, 0.88);
+  --material-thick: rgba(255, 255, 255, 0.96);
+  --material-glass-border: rgba(255, 255, 255, 0.85);
+  
+  --blur-subtle: blur(14px) saturate(180%);
+  --blur-prominent: blur(28px) saturate(190%);
+
+  /* ==========================================================================
+     4. Optical Typography (WWDC Dynamic Tracking & Leading)
+     ========================================================================== */
+  --font-family-system: 'Inter', -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif;
+  
+  /* Type Sizes */
+  --font-hero: clamp(2.25rem, 5vw, 3.75rem);
+  --font-title-1: 2rem;
+  --font-title-2: 1.4rem;
+  --font-title-3: 1.15rem;
+  --font-body: 0.95rem;
+  --font-small: 0.825rem;
+  --font-caption: 0.75rem;
+
+  /* Size-dependent tracking (Tighter on larger headings) */
+  --tracking-hero: -0.035em;
+  --tracking-title-1: -0.025em;
+  --tracking-title-2: -0.015em;
+  --tracking-body: -0.005em;
+  --tracking-caption: 0.015em;
+
+  /* Inversely proportional leading */
+  --leading-hero: 1.08;
+  --leading-title: 1.2;
+  --leading-body: 1.55;
+  --leading-tight: 1.25;
+
+  /* ==========================================================================
+     5. Surface Geometry & Elevation Shadows
+     ========================================================================== */
+  --radius-xs: 6px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-xl: 32px;
+  --radius-full: 9999px;
+
+  --shadow-subtle: 0 1px 3px rgba(27, 42, 74, 0.04), 0 1px 2px rgba(27, 42, 74, 0.03);
+  --shadow-card: 0 4px 16px -2px rgba(27, 42, 74, 0.06), 0 2px 6px -1px rgba(27, 42, 74, 0.04);
+  --shadow-hover: 0 16px 36px -4px rgba(27, 42, 74, 0.12), 0 6px 16px -2px rgba(27, 42, 74, 0.06);
+  --shadow-float: 0 24px 64px -8px rgba(27, 42, 74, 0.18), 0 8px 24px -2px rgba(27, 42, 74, 0.08);
+
+  /* Container */
+  --container-max-width: 1240px;
+  --content-max-width: 80ch;     /* Strict line length < 80ch rule */
+}

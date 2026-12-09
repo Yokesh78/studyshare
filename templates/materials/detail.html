@@ -1,0 +1,202 @@
+{% extends "base.html" %}
+
+{% block title %}{{ material.title }} — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Breadcrumb Wayfinding -->
+    <nav class="breadcrumb animate-in" aria-label="Curriculum Navigation">
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ url_for('materials.browse_department', dept_id=material.subject.department_id) }}">{{ material.subject.department.code }}</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ url_for('materials.browse_semester', dept_id=material.subject.department_id, semester=material.subject.semester) }}">Semester {{ material.subject.semester }}</a>
+        <span class="breadcrumb-separator">/</span>
+        <a href="{{ url_for('materials.browse_subject', dept_id=material.subject.department_id, semester=material.subject.semester, subject_id=material.subject_id) }}">{{ material.subject.name }}</a>
+        <span class="breadcrumb-separator">/</span>
+        <span class="breadcrumb-current" style="max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-block; vertical-align: bottom;">
+            {{ material.title }}
+        </span>
+    </nav>
+
+    <!-- Main Detail Layout -->
+    <div class="detail-grid">
+        <!-- Left: Core Document Information & Study Suite -->
+        <div class="detail-main-card animate-in">
+            <div class="detail-header-row">
+                <div>
+                    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.75rem;">
+                        <span class="badge badge-{{ material.file_type }}">{{ material.file_type | upper }}</span>
+                        {% if material.unit %}
+                            <span class="unit-tag">Curriculum Unit {{ material.unit }}</span>
+                        {% endif %}
+                        
+                        <!-- Trust Score Badge -->
+                        <a href="{{ url_for('academic_intelligence.trust_score_view', material_id=material.id) }}" class="badge" style="background: rgba(232, 168, 56, 0.15); color: #B45309; font-weight: 700; border: 1px solid rgba(232, 168, 56, 0.3); text-decoration: none;" title="Click to view transparent trust score audit">
+                            🛡️ Trust Score: {{ material.trust_score_val }}/100
+                        </a>
+
+                        {% if material.is_verified %}
+                            <span class="badge badge-approved" style="background: var(--color-success); color: white;">
+                                ✓ Faculty Verified
+                            </span>
+                        {% endif %}
+                    </div>
+                    <h1 style="font-size: 2rem; line-height: 1.25; margin-bottom: 0.35rem;">{{ material.title }}</h1>
+                    <div style="font-size: 1rem; color: var(--color-focus); font-weight: 600;">
+                        {{ material.subject.name }} ({{ material.subject.department.code }})
+                    </div>
+                </div>
+
+                <!-- Bookmark / Favourite Button -->
+                <form action="{{ url_for('materials.favourite', id=material.id) }}" method="POST" style="flex-shrink: 0;">
+                    <button type="submit" class="favourite-btn {{ 'is-active' if is_favourited else '' }}" 
+                            title="{{ 'Remove from bookmarks' if is_favourited else 'Save to bookmarks' }}">
+                        <span style="font-size: 1.25rem;">{{ '❤️' if is_favourited else '🤍' }}</span>
+                    </button>
+                </form>
+            </div>
+
+            <!-- Material Metadata Pills -->
+            <div class="detail-meta-pills">
+                <div>👤 Contributor: <strong>{{ material.uploader.name }}</strong> ({{ material.uploader.role | capitalize }})</div>
+                <div>📅 Uploaded: <strong>{{ material.upload_date.strftime('%B %d, %Y') }}</strong></div>
+                <div>💾 File Size: <strong>{{ (material.file_size / 1024 / 1024) | round(2) }} MB</strong></div>
+                <div>📥 Total Downloads: <strong>{{ material.download_count }}</strong></div>
+            </div>
+
+            <!-- AI Learning Suite Toolbar -->
+            <div style="background: var(--color-paper); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 1.25rem; margin: 1.5rem 0;">
+                <div style="font-size: 0.825rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--color-ink); margin-bottom: 0.75rem;">
+                    🚀 StudyShare 2.0 AI Learning Tools
+                </div>
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 0.65rem;">
+                    <a href="{{ url_for('materials.view_material', id=material.id) }}" class="btn btn-primary" style="justify-content: center; font-size: 0.85rem;">
+                        <span>📖</span> Study Desk
+                    </a>
+                    <a href="{{ url_for('ai_assistant.assistant_view', material_id=material.id) }}" class="btn btn-secondary" style="justify-content: center; font-size: 0.85rem;">
+                        <span>🤖</span> Ask AI Assistant
+                    </a>
+                    <a href="{{ url_for('quiz.generate_view', material_id=material.id) }}" class="btn btn-secondary" style="justify-content: center; font-size: 0.85rem;">
+                        <span>🎯</span> Take Quiz
+                    </a>
+                    <a href="{{ url_for('collaborative.study_room', material_id=material.id) }}" class="btn btn-secondary" style="justify-content: center; font-size: 0.85rem;">
+                        <span>💡</span> Margin Notes
+                    </a>
+                    <a href="{{ url_for('materials.ocr_view', id=material.id) }}" class="btn btn-ghost" style="justify-content: center; font-size: 0.85rem; border: 1px solid var(--color-border);">
+                        <span>🔍</span> OCR Text
+                    </a>
+                </div>
+            </div>
+
+            <!-- Syllabus / Note Description -->
+            <div class="detail-description mb-6">
+                <h3 style="font-size: 1.15rem; font-weight: 700; margin-bottom: 0.5rem;">Curriculum & Topic Coverage</h3>
+                <p>{{ material.description or "No additional syllabus notes provided for this file." }}</p>
+            </div>
+
+            <!-- Faculty Verification Controls (Only for Teacher / Admin) -->
+            {% if current_user.is_authenticated and current_user.role in ['admin', 'teacher'] %}
+            <div style="background: rgba(37, 99, 235, 0.05); border: 1px dashed var(--color-focus); border-radius: var(--radius-sm); padding: 1rem 1.25rem; margin-bottom: 1.5rem; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+                <div>
+                    <strong style="color: var(--color-ink); font-size: 0.9rem;">Faculty Verification Protocol:</strong>
+                    <div style="font-size: 0.8rem; color: var(--color-graphite);">Review and certify this document against university syllabus guidelines.</div>
+                </div>
+                <form action="{{ url_for('academic_intelligence.toggle_verification', material_id=material.id) }}" method="POST">
+                    <button type="submit" class="btn btn-sm {{ 'btn-secondary' if material.is_verified else 'btn-primary' }}">
+                        {{ 'Revoke Verification' if material.is_verified else '✓ Certify as Verified' }}
+                    </button>
+                </form>
+            </div>
+            {% endif %}
+
+            <!-- Primary Action Bar -->
+            <div class="detail-actions">
+                <a href="{{ url_for('materials.download', id=material.id) }}" 
+                   class="btn btn-primary btn-lg btn-magnetic" id="primary-download-btn">
+                    <span>📥</span>
+                    <span>Download {{ material.file_type | upper }} Document</span>
+                </a>
+                <a href="{{ url_for('materials.browse_subject', dept_id=material.subject.department_id, semester=material.subject.semester, subject_id=material.subject_id) }}" 
+                   class="btn btn-secondary btn-lg">
+                    More {{ material.subject.name }} Notes
+                </a>
+            </div>
+        </div>
+
+        <!-- Right: Ratings, Feedback & Community Evaluation -->
+        <div class="reviews-sidebar-card animate-in">
+            <h3 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 1rem;">Academic Feedback</h3>
+            
+            <div class="rating-score-display">
+                <div class="rating-score-number">
+                    {{ "%.1f" | format(material.average_rating) if material.average_rating else "5.0" }}
+                </div>
+                <div>
+                    <div style="color: var(--color-highlight); font-size: 1.2rem; letter-spacing: 2px;">
+                        {% set score_round = (material.average_rating | round | int) if material.average_rating else 5 %}
+                        {% for i in range(5) %}
+                            {{ '★' if i < score_round else '☆' }}
+                        {% endfor %}
+                    </div>
+                    <div style="font-size: 0.825rem; color: var(--color-graphite); margin-top: 0.25rem;">
+                        Based on {{ ratings | length }} student & faculty reviews
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rating Submission Form -->
+            <div style="background: var(--color-paper); padding: 1.25rem; border-radius: var(--radius-sm); margin-bottom: 1.75rem;">
+                <h4 style="font-size: 0.95rem; font-weight: 700; margin-bottom: 0.75rem;">
+                    {{ 'Update Your Review' if user_rating else 'Submit Feedback' }}
+                </h4>
+                <form action="{{ url_for('materials.rate', id=material.id) }}" method="POST">
+                    <div class="form-group" style="margin-bottom: 0.85rem;">
+                        <label class="form-label" style="font-size: 0.8rem;">Rating (1 to 5 Stars)</label>
+                        <select name="score" class="form-select" required style="padding: 0.45rem 0.75rem;">
+                            <option value="5" {{ 'selected' if (user_rating and user_rating.score == 5) or not user_rating else '' }}>⭐⭐⭐⭐⭐ 5 - Highly Recommended</option>
+                            <option value="4" {{ 'selected' if user_rating and user_rating.score == 4 else '' }}>⭐⭐⭐⭐ 4 - Good Quality</option>
+                            <option value="3" {{ 'selected' if user_rating and user_rating.score == 3 else '' }}>⭐⭐⭐ 3 - Satisfactory</option>
+                            <option value="2" {{ 'selected' if user_rating and user_rating.score == 2 else '' }}>⭐⭐ 2 - Incomplete</option>
+                            <option value="1" {{ 'selected' if user_rating and user_rating.score == 1 else '' }}>⭐ 1 - Not Useful</option>
+                        </select>
+                    </div>
+                    <div class="form-group" style="margin-bottom: 0.85rem;">
+                        <label class="form-label" style="font-size: 0.8rem;">Your Comment (Optional)</label>
+                        <textarea name="comment" class="form-textarea" rows="2" 
+                                  placeholder="Help your classmates know what makes this note helpful...">{{ user_rating.comment if user_rating else '' }}</textarea>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-primary" style="width: 100%;">
+                        Submit Feedback
+                    </button>
+                </form>
+            </div>
+
+            <!-- Reviews Stream -->
+            <div class="reviews-stream">
+                <h4 style="font-size: 0.9rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-graphite); margin-bottom: 0.75rem;">
+                    Recent Comments
+                </h4>
+                {% if ratings %}
+                    {% for r in ratings %}
+                        <div class="review-item">
+                            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.25rem;">
+                                <span style="font-weight: 600; font-size: 0.85rem; color: var(--color-ink);">{{ r.user.name }}</span>
+                                <span style="color: var(--color-highlight); font-size: 0.8rem;">
+                                    {% for star in range(r.score) %}★{% endfor %}
+                                </span>
+                            </div>
+                            {% if r.comment %}
+                                <p style="font-size: 0.825rem; color: var(--color-graphite); line-height: 1.45;">{{ r.comment }}</p>
+                            {% endif %}
+                            <small style="font-size: 0.725rem; color: var(--color-graphite-light);">{{ r.created_at.strftime('%b %d, %Y') }}</small>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <p style="font-size: 0.85rem; color: var(--color-graphite);">No peer reviews yet. Be the first to evaluate this material!</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

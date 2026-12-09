@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+
+{% block title %}{{ quiz.title }} — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div style="max-width: 720px; margin: 0 auto;">
+        
+        <!-- Quiz Meta Bar -->
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+            <div>
+                <span class="badge badge-pdf" style="text-transform: uppercase;">{{ quiz.difficulty }}</span>
+                <span style="font-size: 0.85rem; color: var(--color-graphite); margin-left: 0.5rem;">
+                    {{ quiz.material.subject.name }}
+                </span>
+            </div>
+            <div style="font-size: 0.9rem; font-weight: 700; color: var(--color-ink);" id="question-tracker">
+                Question <span id="current-q-num">1</span> of {{ quiz.questions | length }}
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div style="width: 100%; height: 6px; background: var(--color-border); border-radius: 9999px; margin-bottom: 2rem; overflow: hidden;">
+            <div id="progress-bar-fill" style="width: {{ (1 / (quiz.questions | length) * 100) }}%; height: 100%; background: var(--color-focus); transition: width 0.3s ease;"></div>
+        </div>
+
+        <!-- Interactive One-Question-at-a-Time Container -->
+        <form action="{{ url_for('quiz.submit_quiz', quiz_id=quiz.id) }}" method="POST" id="quiz-form">
+            {% for q in quiz.questions %}
+                <div class="quiz-question-card card glass-panel p-6 animate-in" 
+                     id="question-card-{{ loop.index0 }}" 
+                     style="display: {{ 'block' if loop.first else 'none' }}; border-radius: var(--radius-xl); box-shadow: var(--shadow-card);">
+                    
+                    <div style="font-size: 0.8rem; font-weight: 700; color: var(--color-focus); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.75rem;">
+                        Question {{ loop.index }} • {{ q.question_type | upper }}
+                    </div>
+
+                    <h2 style="font-size: 1.25rem; font-weight: 700; color: var(--color-ink); line-height: 1.4; margin-bottom: 1.5rem;">
+                        {{ q.question_text }}
+                    </h2>
+
+                    <!-- Options based on question type -->
+                    {% if q.question_type == 'mcq' or q.question_type == 'true_false' %}
+                        <div style="display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 2rem;">
+                            {% for opt in q.options %}
+                                <label style="display: flex; align-items: center; gap: 0.85rem; padding: 0.9rem 1.15rem; background: var(--color-paper); border: 1px solid var(--color-border); border-radius: var(--radius-md); cursor: pointer; transition: all 0.15s ease;"
+                                       class="quiz-option-label" onclick="selectOption(this)">
+                                    <input type="radio" name="question_{{ q.id }}" value="{{ opt }}" required style="accent-color: var(--color-focus); width: 18px; height: 18px;">
+                                    <span style="font-size: 0.95rem; color: var(--color-ink); font-weight: 500;">{{ opt }}</span>
+                                </label>
+                            {% endfor %}
+                        </div>
+                    {% else %}
+                        <!-- Fill in blank / Short Answer -->
+                        <div class="form-group mb-6">
+                            <label class="form-label">Your Answer</label>
+                            <input type="text" name="question_{{ q.id }}" class="form-input" placeholder="Type your answer here..." required autocomplete="off" style="padding: 0.85rem; font-size: 1rem;">
+                        </div>
+                    {% endif %}
+
+                    <!-- Navigation controls -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--color-border); padding-top: 1.25rem;">
+                        <button type="button" class="btn btn-secondary" onclick="prevQuestion({{ loop.index0 }})" {{ 'disabled' if loop.first else '' }}>
+                            ← Previous
+                        </button>
+                        
+                        {% if loop.last %}
+                            <button type="submit" class="btn btn-primary btn-magnetic" style="padding: 0.75rem 2rem;">
+                                Submit Quiz Answers
+                            </button>
+                        {% else %}
+                            <button type="button" class="btn btn-primary" onclick="nextQuestion({{ loop.index0 }})">
+                                Next Question →
+                            </button>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endfor %}
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const totalQuestions = {{ quiz.questions | length }};
+    let currentIdx = 0;
+
+    function selectOption(labelEl) {
+        const parent = labelEl.parentElement;
+        parent.querySelectorAll('.quiz-option-label').forEach(el => {
+            el.style.borderColor = 'var(--color-border)';
+            el.style.background = 'var(--color-paper)';
+        });
+        labelEl.style.borderColor = 'var(--color-focus)';
+        labelEl.style.background = 'rgba(37, 99, 235, 0.06)';
+    }
+
+    function showQuestion(idx) {
+        for (let i = 0; i < totalQuestions; i++) {
+            const card = document.getElementById(`question-card-${i}`);
+            if (card) {
+                card.style.display = (i === idx) ? 'block' : 'none';
+            }
+        }
+        currentIdx = idx;
+        document.getElementById('current-q-num').textContent = idx + 1;
+        const progressPct = ((idx + 1) / totalQuestions) * 100;
+        document.getElementById('progress-bar-fill').style.width = `${progressPct}%`;
+    }
+
+    function nextQuestion(fromIdx) {
+        if (fromIdx < totalQuestions - 1) {
+            showQuestion(fromIdx + 1);
+        }
+    }
+
+    function prevQuestion(fromIdx) {
+        if (fromIdx > 0) {
+            showQuestion(fromIdx - 1);
+        }
+    }
+</script>
+{% endblock %}

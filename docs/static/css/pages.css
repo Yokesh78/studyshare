@@ -1,0 +1,529 @@
+/* ==========================================================================
+   Page-Specific View Layouts & Academic Staging
+   ========================================================================== */
+
+/* ==========================================================================
+   1. Authentication Views (/auth/login & /auth/register)
+   ========================================================================== */
+.auth-page {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: calc(100vh - 180px);
+  padding: 2.5rem 1rem;
+}
+
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--material-thick);
+  backdrop-filter: var(--blur-prominent);
+  -webkit-backdrop-filter: var(--blur-prominent);
+  border: 1px solid var(--material-glass-border);
+  border-radius: var(--radius-xl);
+  padding: 2.5rem 2.25rem;
+  box-shadow: var(--shadow-float);
+  position: relative;
+  z-index: 10;
+}
+
+.auth-header {
+  text-align: center;
+  margin-bottom: 2rem;
+}
+
+.auth-brand-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 1.5rem;
+  border-radius: var(--radius-md);
+  margin-bottom: 1rem;
+  box-shadow: var(--shadow-card);
+}
+
+.auth-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--color-ink);
+  letter-spacing: -0.02em;
+}
+
+.auth-subtitle {
+  font-size: 0.875rem;
+  color: var(--color-graphite);
+  margin-top: 0.35rem;
+}
+
+.auth-footer {
+  text-align: center;
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border-subtle);
+  font-size: 0.85rem;
+  color: var(--color-graphite);
+}
+
+/* ==========================================================================
+   2. Dashboard View (/dashboard)
+   ========================================================================== */
+.dashboard-hero {
+  background: linear-gradient(135deg, var(--color-ink) 0%, #2A3D66 100%);
+  color: var(--color-paper);
+  padding: 2.75rem 2.5rem;
+  border-radius: var(--radius-xl);
+  margin-bottom: 2.5rem;
+  box-shadow: var(--shadow-float);
+  position: relative;
+  overflow: hidden;
+}
+
+.dashboard-hero::after {
+  content: '';
+  position: absolute;
+  top: -50px;
+  right: -50px;
+  width: 250px;
+  height: 250px;
+  background: radial-gradient(circle, rgba(232, 168, 56, 0.25) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.dashboard-hero h1 {
+  color: #FFFFFF;
+  margin-bottom: 0.5rem;
+}
+
+.dashboard-hero p {
+  color: rgba(250, 250, 246, 0.8);
+  font-size: 1.05rem;
+}
+
+.dashboard-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+  margin-bottom: 2.75rem;
+}
+
+.stat-metric-card {
+  background: var(--color-paper-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  padding: 1.25rem 1.5rem;
+  box-shadow: var(--shadow-card);
+}
+
+.stat-label {
+  font-size: 0.825rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--color-graphite);
+}
+
+.stat-value {
+  font-size: 2.25rem;
+  font-weight: 800;
+  color: var(--color-ink);
+  line-height: 1.1;
+  margin-top: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.dashboard-section {
+  margin-bottom: 3rem;
+}
+
+.section-title-wrap {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+.section-title {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  letter-spacing: -0.015em;
+}
+
+.section-action-link {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-focus);
+}
+
+/* Empty State */
+.empty-state-box {
+  background: var(--color-paper-elevated);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 3rem 2rem;
+  text-align: center;
+  color: var(--color-graphite);
+}
+
+.empty-state-icon {
+  font-size: 2.5rem;
+  margin-bottom: 0.75rem;
+}
+
+/* ==========================================================================
+   3. Browse Materials Hierarchy View (/materials/browse)
+   ========================================================================== */
+.dept-card {
+  display: flex;
+  flex-direction: column;
+  padding: 1.75rem;
+  background: var(--color-paper-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-card);
+  text-decoration: none;
+  transition: transform var(--duration-base) var(--ease-out),
+              box-shadow var(--duration-base) var(--ease-out),
+              border-color var(--duration-base) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .dept-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-hover);
+    border-color: var(--color-highlight);
+  }
+}
+
+.dept-code-pill {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  background: var(--color-highlight-faint);
+  padding: 0.2rem 0.6rem;
+  border-radius: var(--radius-xs);
+  width: fit-content;
+  margin-bottom: 0.75rem;
+}
+
+.dept-name {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  line-height: 1.35;
+}
+
+.semester-btn-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.25rem;
+}
+
+.semester-card {
+  padding: 2rem 1.5rem;
+  text-align: center;
+  background: var(--color-paper-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  text-decoration: none;
+  box-shadow: var(--shadow-card);
+  transition: transform var(--duration-base) var(--ease-out),
+              box-shadow var(--duration-base) var(--ease-out),
+              border-color var(--duration-base) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .semester-card:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-hover);
+    border-color: var(--color-ink);
+  }
+}
+
+.semester-number {
+  font-size: 2.25rem;
+  font-weight: 800;
+  color: var(--color-ink);
+  line-height: 1;
+}
+
+.semester-label {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--color-graphite);
+  margin-top: 0.4rem;
+}
+
+/* ==========================================================================
+   4. Material Detail Page (/materials/material/<id>)
+   ========================================================================== */
+.detail-grid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 2.5rem;
+}
+
+.detail-main-card {
+  background: var(--color-paper-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 2.5rem;
+  box-shadow: var(--shadow-card);
+}
+
+.detail-header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.detail-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.25rem;
+  padding: 1.25rem 0;
+  border-top: 1px solid var(--color-border-subtle);
+  border-bottom: 1px solid var(--color-border-subtle);
+  margin-bottom: 2rem;
+  font-size: 0.875rem;
+  color: var(--color-graphite);
+}
+
+.detail-description {
+  margin-bottom: 2.5rem;
+}
+
+.detail-description h3 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  margin-bottom: 0.75rem;
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.reviews-sidebar-card {
+  background: var(--color-paper-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 2rem;
+  box-shadow: var(--shadow-card);
+}
+
+.rating-score-display {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  margin-bottom: 1.5rem;
+}
+
+.rating-score-number {
+  font-size: 3rem;
+  font-weight: 800;
+  color: var(--color-ink);
+  line-height: 1;
+}
+
+.review-item {
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.review-item:last-child {
+  border-bottom: none;
+}
+
+/* ==========================================================================
+   5. Search Page Layout (/search/)
+   ========================================================================== */
+.search-hero-form {
+  display: flex;
+  align-items: center;
+  background: var(--color-paper-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-full);
+  box-shadow: var(--shadow-card);
+  padding: 0.35rem;
+  transition: border-color var(--duration-quick) var(--ease-out),
+              box-shadow var(--duration-quick) var(--ease-out);
+}
+
+.search-hero-form:focus-within {
+  border-color: var(--color-highlight);
+  box-shadow: 0 0 0 4px rgba(232, 168, 56, 0.2), var(--shadow-card);
+}
+
+.search-hero-input {
+  flex: 1 1 auto;
+  border: none;
+  background: transparent;
+  padding: 0.75rem 1rem;
+  font-family: inherit;
+  font-size: 1.05rem;
+  color: var(--color-ink);
+  outline: none;
+}
+
+.search-clear-btn {
+  font-size: 1.4rem;
+  color: var(--color-graphite);
+  padding: 0 0.75rem;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.search-clear-btn:hover {
+  color: var(--color-ink);
+}
+
+.search-page-layout {
+  display: grid;
+  grid-template-columns: 290px 1fr;
+  gap: 2.25rem;
+  align-items: start;
+}
+
+.search-filter-sidebar {
+  background: var(--color-paper-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  box-shadow: var(--shadow-card);
+  position: sticky;
+  top: 5.5rem;
+}
+
+.filter-group {
+  margin-bottom: 1.35rem;
+  padding-bottom: 1.35rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+}
+
+.filter-group:last-child {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.filter-heading {
+  display: block;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--color-ink);
+  margin-bottom: 0.65rem;
+}
+
+.filter-chip-label {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+  padding: 0.35rem 0.5rem;
+  border-radius: var(--radius-xs);
+  transition: background-color var(--duration-instant) var(--ease-out);
+}
+
+.filter-chip-label:hover {
+  background-color: var(--color-paper-dark);
+}
+
+.sem-chip-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.45rem 0.25rem;
+  font-size: 0.775rem;
+  font-weight: 600;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--color-border);
+  background: var(--color-paper);
+  color: var(--color-graphite);
+  cursor: pointer;
+  transition: all var(--duration-quick) var(--ease-out);
+  user-select: none;
+}
+
+.sem-chip-box:hover {
+  border-color: var(--color-ink);
+  color: var(--color-ink);
+}
+
+.sem-chip-box.is-selected {
+  background: var(--color-ink);
+  color: #FFFFFF;
+  border-color: var(--color-ink);
+}
+
+/* Spacious Materials Masonry Grid with 28px gaps */
+.materials-masonry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 1.75rem;
+  align-items: stretch;
+}
+
+.materials-masonry-grid .material-card {
+  min-height: 230px;
+}
+
+/* ==========================================================================
+   6. Admin Management Tables (/admin/*)
+   ========================================================================== */
+.admin-table-container {
+  background: var(--color-paper-elevated);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-card);
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 0.875rem;
+}
+
+.admin-table th {
+  background: var(--color-paper);
+  padding: 0.9rem 1.25rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.admin-table td {
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--color-border-subtle);
+  color: var(--color-graphite);
+}
+
+.admin-table tr:hover td {
+  background: rgba(27, 42, 74, 0.02);
+}
+
+@media (max-width: 1024px) {
+  .detail-grid { grid-template-columns: 1fr; }
+  .search-page-layout { grid-template-columns: 1fr; }
+  .dashboard-stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .semester-btn-grid { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 640px) {
+  .dashboard-stats-grid { grid-template-columns: 1fr; }
+  .semester-btn-grid { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+
+{% block title %}Cross-Document Concept Explorer — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div class="animate-in mb-8 text-center" style="max-width: 780px; margin: 0 auto 2.5rem;">
+        <span class="badge badge-pdf" style="margin-bottom: 0.75rem; font-size: 0.8rem; padding: 0.35rem 0.85rem;">
+            🕸️ Module J • Cross-Curriculum Discovery
+        </span>
+        <h1 class="hero-title" style="font-size: 2.5rem; margin-bottom: 0.5rem;">Cross-Document Concept Explorer</h1>
+        <p style="font-size: 1rem; color: var(--color-graphite); line-height: 1.5;">
+            Discover foundational concepts that link across different engineering courses, semester boundaries, and university textbooks.
+        </p>
+    </div>
+
+    <!-- Concept Grid -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8 animate-in">
+        {% for c in concepts %}
+            <div class="card glass-panel p-6" style="border-radius: var(--radius-xl); box-shadow: var(--shadow-card); display: flex; flex-direction: column; justify-content: space-between;">
+                <div>
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.75rem;">
+                        <span class="badge badge-doc">Interdisciplinary Concept #{{ c.id }}</span>
+                        <span class="badge" style="background: rgba(30, 126, 78, 0.1); color: var(--color-success); font-weight: 700;">
+                            {{ c.subjects | length }} Courses Connected
+                        </span>
+                    </div>
+
+                    <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+                        {{ c.name }}
+                    </h2>
+
+                    <p style="font-size: 0.875rem; color: var(--color-graphite); line-height: 1.5; margin-bottom: 1.25rem;">
+                        {{ c.description }}
+                    </p>
+
+                    <!-- Subjects Connected -->
+                    <div style="margin-bottom: 1.25rem;">
+                        <div style="font-size: 0.775rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-ink); margin-bottom: 0.5rem;">
+                            Appears Across University Courses:
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.45rem;">
+                            {% for s in c.subjects %}
+                                <span class="badge badge-ppt" style="font-size: 0.775rem; padding: 0.3rem 0.65rem;">
+                                    📘 {{ s }}
+                                </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Related Child Concepts -->
+                    <div style="margin-bottom: 1.5rem;">
+                        <div style="font-size: 0.775rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-ink); margin-bottom: 0.5rem;">
+                            Foundational Graph Connections:
+                        </div>
+                        <div style="display: flex; flex-wrap: wrap; gap: 0.4rem;">
+                            {% for conn in c.connections %}
+                                <span style="font-size: 0.775rem; background: var(--color-paper); border: 1px solid var(--color-border); padding: 0.25rem 0.6rem; border-radius: var(--radius-xs); color: var(--color-ink);">
+                                    🔗 {{ conn }}
+                                </span>
+                            {% endfor %}
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Action -->
+                <div style="border-top: 1px solid var(--color-border); padding-top: 1rem;">
+                    <a href="{{ url_for('search.search_page', q=c.name) }}" class="btn btn-secondary btn-sm w-full" style="justify-content: center;">
+                        Search Verified Materials on {{ c.name }} →
+                    </a>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+
+    <!-- Educational Callout -->
+    <div class="card glass-panel p-6 animate-in text-center" style="max-width: 680px; margin: 0 auto; border-radius: var(--radius-lg);">
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.5rem;">
+            Why Cross-Document Concept Exploration Matters
+        </h3>
+        <p style="font-size: 0.85rem; color: var(--color-graphite); line-height: 1.6; margin: 0;">
+            Concepts like <em>Recursion</em> or <em>Memory Management</em> aren't isolated to a single semester. Master the foundational logic once, and apply it seamlessly across Programming, Algorithms, Operating Systems, and Distributed Computing.
+        </p>
+    </div>
+</div>
+{% endblock %}

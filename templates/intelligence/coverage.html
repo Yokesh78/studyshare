@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Academic Resource Gap Detector — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;" class="animate-in">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                <span class="badge badge-pdf">Module D • Curriculum Monitoring</span>
+                <span style="font-size: 0.85rem; color: var(--color-graphite);">Resource Availability & Deficit Engine</span>
+            </div>
+            <h1 class="hero-title" style="font-size: 2.25rem; margin-bottom: 0.35rem;">Academic Resource Gap Detector</h1>
+            <p style="color: var(--color-graphite); font-size: 0.95rem; margin: 0; max-width: 680px;">
+                Transparent audit evaluating lecture note density (40%), previous-year exam coverage (30%), and faculty verification certification (30%) across all syllabus units.
+            </p>
+        </div>
+
+        <a href="{{ url_for('materials.upload') }}" class="btn btn-primary btn-magnetic">
+            + Fill Missing Resources
+        </a>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="card glass-panel p-4 mb-8 animate-in" style="border-radius: var(--radius-md);">
+        <form action="{{ url_for('academic_intelligence.coverage_dashboard') }}" method="GET" style="display: flex; gap: 1rem; align-items: center; flex-wrap: wrap;">
+            <div style="font-weight: 700; font-size: 0.85rem; color: var(--color-ink);">Filter Curriculum:</div>
+            
+            <select name="department_id" class="form-select" style="max-width: 250px; font-size: 0.85rem; padding: 0.45rem 0.75rem;" onchange="this.form.submit()">
+                <option value="">All Engineering Departments</option>
+                {% for d in departments %}
+                    <option value="{{ d.id }}" {{ 'selected' if selected_dept_id and selected_dept_id|int == d.id else '' }}>
+                        {{ d.name }} ({{ d.code }})
+                    </option>
+                {% endfor %}
+            </select>
+
+            <select name="semester" class="form-select" style="max-width: 160px; font-size: 0.85rem; padding: 0.45rem 0.75rem;" onchange="this.form.submit()">
+                <option value="">All Semesters</option>
+                {% for s in range(1, 9) %}
+                    <option value="{{ s }}" {{ 'selected' if selected_semester and selected_semester|int == s else '' }}>
+                        Semester {{ s }}
+                    </option>
+                {% endfor %}
+            </select>
+
+            {% if selected_dept_id or selected_semester %}
+                <a href="{{ url_for('academic_intelligence.coverage_dashboard') }}" class="btn btn-ghost btn-sm">Reset</a>
+            {% endif %}
+        </form>
+    </div>
+
+    <!-- Coverage Stream by Subject -->
+    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+        {% for item in coverage_data %}
+            {% set subj = item.subject %}
+            <div class="card glass-panel p-6 animate-in" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-card);">
+                <!-- Subject Header -->
+                <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 1.25rem;">
+                    <div>
+                        <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
+                            <span class="badge badge-doc">{{ subj.department.code }}</span>
+                            <span style="font-size: 0.8rem; color: var(--color-graphite);">Semester {{ subj.semester }}</span>
+                        </div>
+                        <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--color-ink); margin: 0;">
+                            {{ subj.name }}
+                        </h2>
+                    </div>
+
+                    <!-- Subject Average Coverage Meter -->
+                    <div style="text-align: right;">
+                        <div style="font-size: 0.8rem; color: var(--color-graphite); margin-bottom: 0.25rem;">Overall Syllabus Coverage</div>
+                        <div style="font-size: 1.65rem; font-weight: 800; color: {{ 'var(--color-success)' if item.avg_coverage >= 70 else ('#B45309' if item.avg_coverage >= 40 else 'var(--color-error)') }};">
+                            {{ item.avg_coverage }}%
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 5-Unit Breakdown Grid -->
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.85rem;">
+                    {% for unit_info in item.units %}
+                        <div style="background: var(--color-paper); border: 1px solid var(--color-border); border-radius: var(--radius-md); padding: 1rem; display: flex; flex-direction: column; justify-content: space-between;">
+                            <div>
+                                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem;">
+                                    <span style="font-weight: 700; font-size: 0.9rem; color: var(--color-ink);">Unit {{ unit_info.unit }}</span>
+                                    <span style="font-size: 0.85rem; font-weight: 800; color: {{ 'var(--color-success)' if unit_info.coverage_percentage >= 70 else ('#B45309' if unit_info.coverage_percentage >= 40 else 'var(--color-error)') }};">
+                                        {{ unit_info.coverage_percentage }}%
+                                    </span>
+                                </div>
+
+                                <!-- Progress Bar -->
+                                <div style="width: 100%; height: 6px; background: var(--color-border-subtle); border-radius: 9999px; margin-bottom: 0.75rem; overflow: hidden;">
+                                    <div style="width: {{ unit_info.coverage_percentage }}%; height: 100%; background: {{ 'var(--color-success)' if unit_info.coverage_percentage >= 70 else ('#B45309' if unit_info.coverage_percentage >= 40 else 'var(--color-error)') }}; border-radius: 9999px;"></div>
+                                </div>
+
+                                <!-- Metric Counts -->
+                                <div style="font-size: 0.75rem; color: var(--color-graphite); line-height: 1.5; margin-bottom: 0.75rem;">
+                                    <div>📚 Notes: <strong>{{ unit_info.materials_count }}</strong></div>
+                                    <div>📑 PYQ Papers: <strong>{{ unit_info.pyqs_count }}</strong></div>
+                                    <div>✓ Verified: <strong>{{ unit_info.verified_count }}</strong></div>
+                                </div>
+                            </div>
+
+                            <!-- Missing alerts / action -->
+                            <div>
+                                {% if unit_info.missing_items %}
+                                    <div style="background: rgba(220, 38, 38, 0.06); border-radius: var(--radius-xs); padding: 0.4rem 0.5rem; margin-bottom: 0.5rem;">
+                                        <div style="font-size: 0.7rem; color: var(--color-error); font-weight: 600;">
+                                            ⚠ {{ unit_info.missing_items[0] }}
+                                        </div>
+                                    </div>
+                                {% else %}
+                                    <div style="background: rgba(30, 126, 78, 0.06); border-radius: var(--radius-xs); padding: 0.4rem 0.5rem; margin-bottom: 0.5rem;">
+                                        <div style="font-size: 0.7rem; color: var(--color-success); font-weight: 600;">
+                                            ✓ Optimal Coverage
+                                        </div>
+                                    </div>
+                                {% endif %}
+
+                                <a href="{{ url_for('materials.upload') }}" class="btn btn-ghost btn-sm" style="font-size: 0.72rem; padding: 0.25rem 0.5rem; width: 100%; justify-content: center; border: 1px dashed var(--color-border);">
+                                    + Add Unit {{ unit_info.unit }} Note
+                                </a>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

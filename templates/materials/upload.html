@@ -1,0 +1,249 @@
+{% extends "base.html" %}
+
+{% block title %}Upload Study Material — StudyShare{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div style="max-width: 720px; margin: 0 auto;">
+        
+        <!-- Header -->
+        <div class="animate-in text-center mb-6">
+            <span class="badge badge-ppt" style="margin-bottom: 0.75rem; font-size: 0.8rem; padding: 0.35rem 0.85rem;">
+                Academic Contribution
+            </span>
+            <h1 class="hero-title" style="font-size: 2.5rem; margin-bottom: 0.5rem;">Share Study Material</h1>
+            <p style="margin: 0 auto; font-size: 1rem;">
+                Help your university peers and junior batches by contributing lecture notes, question banks, or presentation slides.
+            </p>
+        </div>
+
+        <!-- Main Upload Glass Card -->
+        <div class="card glass-panel p-6 animate-in" style="box-shadow: var(--shadow-float); border-radius: var(--radius-xl);">
+            <form action="{{ url_for('materials.upload') }}" method="POST" enctype="multipart/form-data" id="upload-form">
+                
+                <!-- Modern Interactive Upload Zone -->
+                <div class="upload-dropzone mb-6" id="upload-dropzone">
+                    <input type="file" id="file-input" name="file" style="display: none;" required 
+                           accept=".pdf,.ppt,.pptx,.doc,.docx">
+                    
+                    <div id="dropzone-idle-view">
+                        <div style="width: 64px; height: 64px; margin: 0 auto 1rem; border-radius: 50%; background: var(--color-highlight-faint); display: flex; align-items: center; justify-content: center; font-size: 1.85rem; color: #B45309; box-shadow: var(--shadow-subtle);">
+                            📁
+                        </div>
+                        <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--color-ink); margin-bottom: 0.35rem;">
+                            Drag & drop your curriculum document here
+                        </h3>
+                        <p style="font-size: 0.875rem; color: var(--color-graphite); margin-bottom: 1rem;">
+                            or <span style="color: var(--color-focus); font-weight: 600; text-decoration: underline; cursor: pointer;">browse from your computer</span>
+                        </p>
+                        
+                        <div style="display: flex; align-items: center; justify-content: center; gap: 0.5rem; flex-wrap: wrap;">
+                            <span class="badge badge-pdf">PDF Document</span>
+                            <span class="badge badge-ppt">PowerPoint PPTX</span>
+                            <span class="badge badge-doc">Word DOCX</span>
+                            <span style="font-size: 0.775rem; color: var(--color-graphite-light); margin-left: 0.5rem;">Up to 50 MB</span>
+                        </div>
+                    </div>
+
+                    <!-- File Selected Dynamic State -->
+                    <div id="dropzone-selected-view" style="display: none; padding: 0.5rem;">
+                        <div style="display: inline-flex; align-items: center; gap: 0.75rem; background: var(--color-paper-elevated); padding: 0.75rem 1.25rem; border-radius: var(--radius-md); border: 1px solid var(--color-success); box-shadow: var(--shadow-card);">
+                            <span style="font-size: 1.5rem;" id="selected-file-icon">📄</span>
+                            <div style="text-align: left;">
+                                <div id="selected-file-name" style="font-weight: 700; font-size: 0.95rem; color: var(--color-ink);">document.pdf</div>
+                                <div id="selected-file-size" style="font-size: 0.775rem; color: var(--color-success); font-weight: 600;">Ready to upload</div>
+                            </div>
+                            <button type="button" id="remove-file-btn" style="background: none; border: none; font-size: 1.25rem; color: var(--color-graphite); cursor: pointer; padding: 0 0.25rem; margin-left: 0.5rem;" title="Change file">&times;</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Document Title -->
+                <div class="form-group mb-4">
+                    <label for="title" class="form-label">Material Title <span style="color: var(--color-error);">*</span></label>
+                    <input type="text" id="title" name="title" class="form-input" required 
+                           placeholder="e.g. Unit 2 - Trees, Graphs & Shortest Path Algorithms">
+                    <span class="form-help">Use a descriptive title that helps students immediately identify the subject topic.</span>
+                </div>
+
+                <!-- Two-Column Grid: Department & Semester -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="department_id" class="form-label">Engineering Department <span style="color: var(--color-error);">*</span></label>
+                        <select id="department_id" name="department_id" class="form-select" required onchange="updateSubjects()">
+                            <option value="" disabled selected>Select department</option>
+                            {% for dept in departments %}
+                                <option value="{{ dept.id }}">{{ dept.name }} ({{ dept.code }})</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="semester" class="form-label">Academic Semester <span style="color: var(--color-error);">*</span></label>
+                        <select id="semester" name="semester" class="form-select" required onchange="updateSubjects()">
+                            <option value="" disabled selected>Select semester</option>
+                            {% for i in range(1, 9) %}
+                                <option value="{{ i }}">Semester {{ i }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Two-Column Grid: Subject & Unit -->
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+                    <div class="form-group md:col-span-2" style="margin-bottom: 0;">
+                        <label for="subject_id" class="form-label">Course Subject <span style="color: var(--color-error);">*</span></label>
+                        <select id="subject_id" name="subject_id" class="form-select" required>
+                            <option value="" disabled selected>First select Department & Semester</option>
+                        </select>
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                        <label for="unit" class="form-label">Unit / Module</label>
+                        <select id="unit" name="unit" class="form-select">
+                            <option value="">Full Syllabus</option>
+                            <option value="1">Unit 1</option>
+                            <option value="2">Unit 2</option>
+                            <option value="3">Unit 3</option>
+                            <option value="4">Unit 4</option>
+                            <option value="5">Unit 5</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- Topic Description -->
+                <div class="form-group mb-6">
+                    <label for="description" class="form-label">Topic Coverage & Summary (Optional)</label>
+                    <textarea id="description" name="description" class="form-textarea" rows="3" 
+                              placeholder="Key formulas, lecture summary, diagrams covered, lab exercises, or university question patterns..."></textarea>
+                </div>
+
+                <!-- Governance Assurance Note -->
+                <div style="display: flex; gap: 0.75rem; background: var(--color-paper); border-left: 3px solid var(--color-focus); padding: 0.95rem 1.15rem; border-radius: var(--radius-sm); margin-bottom: 1.5rem;">
+                    <span style="font-size: 1.15rem;">ℹ️</span>
+                    <div style="font-size: 0.825rem; color: var(--color-graphite); line-height: 1.5;">
+                        <strong style="color: var(--color-ink);">Academic Review Protocol:</strong> All uploads undergo quick faculty verification to ensure curriculum alignment and syllabus accuracy before becoming visible to all students.
+                    </div>
+                </div>
+
+                <!-- Submit Button -->
+                <button type="submit" class="btn btn-primary btn-lg btn-magnetic w-full" style="padding: 0.95rem; font-size: 1.05rem;">
+                    <span>📤</span>
+                    <span>Submit Material for Review</span>
+                </button>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    const subjectsByDept = {{ subjects_by_dept|tojson|safe }};
+    
+    function updateSubjects() {
+        const deptId = document.getElementById('department_id').value;
+        const sem = document.getElementById('semester').value;
+        const subjectSelect = document.getElementById('subject_id');
+        
+        subjectSelect.innerHTML = '<option value="" disabled selected>Select subject</option>';
+        
+        if (!deptId || !sem) {
+            subjectSelect.innerHTML = '<option value="" disabled selected>First select Department & Semester</option>';
+            return;
+        }
+        
+        const deptSubjects = subjectsByDept[deptId] || [];
+        const filteredSubjects = deptSubjects.filter(sub => sub.semester == sem);
+        
+        if (filteredSubjects.length === 0) {
+            subjectSelect.innerHTML = '<option value="" disabled selected>No subjects registered for Sem ' + sem + '</option>';
+            return;
+        }
+        
+        filteredSubjects.forEach(sub => {
+            const option = document.createElement('option');
+            option.value = sub.id;
+            option.textContent = sub.name;
+            subjectSelect.appendChild(option);
+        });
+    }
+
+    // Dynamic File Drag & Drop Feedback
+    const dropzone = document.getElementById('upload-dropzone');
+    const fileInput = document.getElementById('file-input');
+    const idleView = document.getElementById('dropzone-idle-view');
+    const selectedView = document.getElementById('dropzone-selected-view');
+    const fileNameEl = document.getElementById('selected-file-name');
+    const fileSizeEl = document.getElementById('selected-file-size');
+    const fileIconEl = document.getElementById('selected-file-icon');
+    const removeBtn = document.getElementById('remove-file-btn');
+    const titleInput = document.getElementById('title');
+
+    function handleFile(file) {
+        if (!file) return;
+        fileNameEl.textContent = file.name;
+        const sizeMb = (file.size / 1024 / 1024).toFixed(2);
+        fileSizeEl.textContent = sizeMb + ' MB • Ready for review';
+        
+        const ext = file.name.split('.').pop().toLowerCase();
+        if (ext === 'pdf') fileIconEl.textContent = '📕';
+        else if (ext === 'ppt' || ext === 'pptx') fileIconEl.textContent = '📙';
+        else if (ext === 'doc' || ext === 'docx') fileIconEl.textContent = '📘';
+        else fileIconEl.textContent = '📄';
+
+        idleView.style.display = 'none';
+        selectedView.style.display = 'block';
+
+        // Auto-suggest title if empty
+        if (!titleInput.value) {
+            const baseName = file.name.replace(/\.[^/.]+$/, "").replace(/[-_]/g, ' ');
+            titleInput.value = baseName.charAt(0).toUpperCase() + baseName.slice(1);
+        }
+    }
+
+    dropzone.addEventListener('click', (e) => {
+        if (e.target !== removeBtn) {
+            fileInput.click();
+        }
+    });
+
+    fileInput.addEventListener('change', () => {
+        if (fileInput.files.length > 0) {
+            handleFile(fileInput.files[0]);
+        }
+    });
+
+    if (removeBtn) {
+        removeBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            fileInput.value = '';
+            selectedView.style.display = 'none';
+            idleView.style.display = 'block';
+        });
+    }
+
+    ['dragenter', 'dragover'].forEach(name => {
+        dropzone.addEventListener(name, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.add('is-dragover');
+        });
+    });
+
+    ['dragleave', 'drop'].forEach(name => {
+        dropzone.addEventListener(name, (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            dropzone.classList.remove('is-dragover');
+        });
+    });
+
+    dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer && e.dataTransfer.files.length > 0) {
+            fileInput.files = e.dataTransfer.files;
+            handleFile(e.dataTransfer.files[0]);
+        }
+    });
+</script>
+{% endblock %}

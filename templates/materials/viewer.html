@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+
+{% block title %}Study Desk: {{ material.title }} — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-3">
+    <!-- Study Desk Header -->
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 1rem; flex-wrap: wrap; gap: 0.75rem;">
+        <div style="display: flex; align-items: center; gap: 0.75rem;">
+            <a href="{{ url_for('materials.material_detail', id=material.id) }}" class="btn btn-secondary btn-sm">
+                ← Back to Details
+            </a>
+            <div>
+                <h1 style="font-size: 1.35rem; font-weight: 700; color: var(--color-ink); margin: 0; line-height: 1.2;">
+                    {{ material.title }}
+                </h1>
+                <div style="font-size: 0.8rem; color: var(--color-graphite);">
+                    {{ material.subject.name }} • Unit {{ material.unit or 1 }} • {{ material.file_type | upper }}
+                </div>
+            </div>
+        </div>
+        <div style="display: flex; gap: 0.5rem;">
+            <a href="{{ url_for('quiz.generate_view', material_id=material.id) }}" class="btn btn-sm btn-secondary">
+                🎯 Generate Quiz
+            </a>
+            <a href="{{ url_for('materials.download', id=material.id) }}" class="btn btn-sm btn-primary">
+                📥 Download
+            </a>
+        </div>
+    </div>
+
+    <!-- Study Desk Workspace (Split View) -->
+    <div style="display: grid; grid-template-columns: 1fr 400px; gap: 1.25rem; height: calc(100vh - 190px); min-height: 580px;">
+        <!-- Left: Document Embed Frame -->
+        <div class="card glass-panel" style="padding: 0; overflow: hidden; border-radius: var(--radius-lg); display: flex; flex-direction: column;">
+            {% if material.file_type in ['pdf', 'txt', 'png', 'jpg', 'jpeg'] %}
+                <iframe src="{{ url_for('materials.serve_file', id=material.id) }}" 
+                        style="width: 100%; height: 100%; border: none; background: #525659;" 
+                        title="{{ material.title }}"></iframe>
+            {% else %}
+                <div style="padding: 3rem; text-align: center; margin: auto;">
+                    <div style="font-size: 3rem; margin-bottom: 1rem;">📄</div>
+                    <h3 style="color: var(--color-ink); margin-bottom: 0.5rem;">Document Preview Notice</h3>
+                    <p style="color: var(--color-graphite); max-width: 400px; margin: 0 auto 1.5rem;">
+                        This file is formatted as <strong>{{ material.file_type | upper }}</strong>. You can use the AI Assistant panel on the right to query its extracted syllabus contents or download the document below.
+                    </p>
+                    <a href="{{ url_for('materials.download', id=material.id) }}" class="btn btn-primary">
+                        Download for Offline Study
+                    </a>
+                </div>
+            {% endif %}
+        </div>
+
+        <!-- Right: AI Assistant & Notes Side Panel -->
+        <div class="card glass-panel" style="border-radius: var(--radius-lg); display: flex; flex-direction: column; overflow: hidden; padding: 0;">
+            <!-- Tabs -->
+            <div style="display: flex; border-bottom: 1px solid var(--color-border); background: var(--color-paper);">
+                <button type="button" class="tab-btn active" id="tab-ai-btn" style="flex: 1; padding: 0.75rem; border: none; background: none; font-weight: 700; font-size: 0.85rem; color: var(--color-ink); cursor: pointer; border-bottom: 2px solid var(--color-focus);">
+                    🤖 AI Assistant
+                </button>
+                <button type="button" class="tab-btn" id="tab-notes-btn" style="flex: 1; padding: 0.75rem; border: none; background: none; font-weight: 600; font-size: 0.85rem; color: var(--color-graphite); cursor: pointer;">
+                    💡 Margin Notes
+                </button>
+            </div>
+
+            <!-- Tab Content: AI Assistant -->
+            <div id="ai-panel" style="flex: 1; display: flex; flex-direction: column; overflow: hidden;">
+                <!-- Chat Messages Stream -->
+                <div id="desk-chat-messages" style="flex: 1; overflow-y: auto; padding: 1rem; display: flex; flex-direction: column; gap: 0.85rem;">
+                    <div class="chat-msg-bot" style="background: var(--color-paper); border-left: 3px solid var(--color-focus); padding: 0.85rem; border-radius: var(--radius-sm); font-size: 0.85rem;">
+                        <strong>StudyShare AI Tutor:</strong> Ask any question regarding formulas, algorithms, or definitions in this document. Every answer is strictly grounded with page citations.
+                    </div>
+                </div>
+
+                <!-- Chat Input Form -->
+                <form id="desk-chat-form" style="padding: 0.75rem; border-top: 1px solid var(--color-border); background: var(--color-paper-elevated); display: flex; gap: 0.5rem;">
+                    <input type="text" id="desk-chat-input" class="form-input" style="padding: 0.55rem 0.75rem; font-size: 0.85rem; border-radius: var(--radius-full);" placeholder="Ask a question about this file..." required autocomplete="off">
+                    <button type="submit" class="btn btn-primary btn-sm" style="border-radius: var(--radius-full); padding: 0 1rem;">
+                        Send
+                    </button>
+                </form>
+            </div>
+
+            <!-- Tab Content: Quick Margin Note -->
+            <div id="notes-panel" style="display: none; padding: 1rem; flex: 1; overflow-y: auto;">
+                <form action="{{ url_for('collaborative.add_annotation', material_id=material.id) }}" method="POST">
+                    <div class="form-group mb-3">
+                        <label class="form-label" style="font-size: 0.8rem;">Page Number</label>
+                        <input type="number" name="page_number" class="form-input" value="1" min="1" required style="padding: 0.45rem;">
+                    </div>
+                    <div class="form-group mb-3">
+                        <label class="form-label" style="font-size: 0.8rem;">Note Type</label>
+                        <select name="annotation_type" class="form-select" style="padding: 0.45rem;">
+                            <option value="explanation">Explanation / Summary</option>
+                            <option value="comment">Question / Thought</option>
+                            <option value="report_error">Report Syllabus Discrepancy</option>
+                        </select>
+                    </div>
+                    <div class="form-group mb-3">
+                        <label class="form-label" style="font-size: 0.8rem;">Note Content</label>
+                        <textarea name="content" class="form-textarea" rows="4" placeholder="Add study note or formula explanation for your classmates..." required style="padding: 0.55rem;"></textarea>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-sm w-full">Save Margin Note</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // Tab switching
+    const tabAiBtn = document.getElementById('tab-ai-btn');
+    const tabNotesBtn = document.getElementById('tab-notes-btn');
+    const aiPanel = document.getElementById('ai-panel');
+    const notesPanel = document.getElementById('notes-panel');
+
+    tabAiBtn.addEventListener('click', () => {
+        tabAiBtn.style.borderBottom = '2px solid var(--color-focus)';
+        tabAiBtn.style.color = 'var(--color-ink)';
+        tabNotesBtn.style.borderBottom = 'none';
+        tabNotesBtn.style.color = 'var(--color-graphite)';
+        aiPanel.style.display = 'flex';
+        notesPanel.style.display = 'none';
+    });
+
+    tabNotesBtn.addEventListener('click', () => {
+        tabNotesBtn.style.borderBottom = '2px solid var(--color-focus)';
+        tabNotesBtn.style.color = 'var(--color-ink)';
+        tabAiBtn.style.borderBottom = 'none';
+        tabAiBtn.style.color = 'var(--color-graphite)';
+        notesPanel.style.display = 'block';
+        aiPanel.style.display = 'none';
+    });
+
+    // Chat functionality
+    const chatForm = document.getElementById('desk-chat-form');
+    const chatInput = document.getElementById('desk-chat-input');
+    const chatMessages = document.getElementById('desk-chat-messages');
+    const materialId = {{ material.id }};
+
+    chatForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const question = chatInput.value.trim();
+        if (!question) return;
+
+        // Append student question
+        const userMsg = document.createElement('div');
+        userMsg.style.cssText = 'background: var(--color-focus); color: white; padding: 0.65rem 0.85rem; border-radius: var(--radius-sm); font-size: 0.85rem; align-self: flex-end; max-width: 85%;';
+        userMsg.textContent = question;
+        chatMessages.appendChild(userMsg);
+        chatInput.value = '';
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+
+        // Loading indicator
+        const loadingMsg = document.createElement('div');
+        loadingMsg.style.cssText = 'background: var(--color-paper); padding: 0.65rem; border-radius: var(--radius-sm); font-size: 0.8rem; color: var(--color-graphite);';
+        loadingMsg.innerHTML = '<em>Searching document excerpts & synthesizing verified answer...</em>';
+        chatMessages.appendChild(loadingMsg);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+
+        try {
+            const resp = await fetch(`/ai/chat/${materialId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ question })
+            });
+            const data = await resp.json();
+            chatMessages.removeChild(loadingMsg);
+
+            const botMsg = document.createElement('div');
+            botMsg.style.cssText = 'background: var(--color-paper); border-left: 3px solid var(--color-focus); padding: 0.85rem; border-radius: var(--radius-sm); font-size: 0.85rem;';
+            
+            let citationHtml = '';
+            if (data.citations && data.citations.length > 0) {
+                citationHtml = '<div style="margin-top: 0.6rem; padding-top: 0.5rem; border-top: 1px dashed var(--color-border); font-size: 0.75rem; color: var(--color-graphite);">' +
+                    '<strong>Verified Citations:</strong><br>' +
+                    data.citations.map(c => `• Page ${c.page_number}: "${c.snippet}"`).join('<br>') +
+                    '</div>';
+            }
+
+            botMsg.innerHTML = `<div style="white-space: pre-wrap;">${data.answer}</div>${citationHtml}<div style="margin-top: 0.35rem; font-size: 0.7rem; color: var(--color-graphite-light);">Provider: ${data.provider}</div>`;
+            chatMessages.appendChild(botMsg);
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        } catch (err) {
+            loadingMsg.textContent = 'Service temporarily unavailable. Please try again.';
+        }
+    });
+</script>
+{% endblock %}

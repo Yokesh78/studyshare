@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+
+{% block title %}
+    {% if current_subject %}
+        {{ current_subject.name }} Notes — StudyShare
+    {% elif semester %}
+        Semester {{ semester }} ({{ department.code }}) — StudyShare
+    {% elif department %}
+        {{ department.name }} — StudyShare
+    {% else %}
+        Department Directory — StudyShare
+    {% endif %}
+{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <!-- Breadcrumb Wayfinding -->
+    <nav class="breadcrumb animate-in" aria-label="Curriculum Breadcrumb">
+        <a href="{{ url_for('dashboard') }}">Dashboard</a>
+        <span class="breadcrumb-separator">/</span>
+        
+        {% if department %}
+            <a href="{{ url_for('materials.browse') }}">Departments</a>
+            <span class="breadcrumb-separator">/</span>
+            {% if semester %}
+                <a href="{{ url_for('materials.browse_department', dept_id=department.id) }}">{{ department.code }}</a>
+                <span class="breadcrumb-separator">/</span>
+                {% if current_subject %}
+                    <a href="{{ url_for('materials.browse_semester', dept_id=department.id, semester=semester) }}">Semester {{ semester }}</a>
+                    <span class="breadcrumb-separator">/</span>
+                    <span class="breadcrumb-current">{{ current_subject.name }}</span>
+                {% else %}
+                    <span class="breadcrumb-current">Semester {{ semester }}</span>
+                {% endif %}
+            {% else %}
+                <span class="breadcrumb-current">{{ department.name }}</span>
+            {% endif %}
+        {% else %}
+            <span class="breadcrumb-current">All Engineering Branches</span>
+        {% endif %}
+    </nav>
+
+    <!-- Header Section -->
+    <div style="margin-bottom: 2rem;" class="animate-in">
+        <h1 class="hero-title" style="font-size: 2.25rem;">
+            {% if current_subject %}
+                {{ current_subject.name }}
+            {% elif semester %}
+                Semester {{ semester }} — {{ department.name }}
+            {% elif department %}
+                {{ department.name }}
+            {% else %}
+                Academic Departments
+            {% endif %}
+        </h1>
+        <p style="margin-top: 0.5rem; font-size: 1rem;">
+            {% if current_subject %}
+                Verified lecture notes, syllabus modules, question banks, and lab manuals.
+            {% elif semester %}
+                Select a subject to view curriculum notes, lecture PPTs, and reference papers.
+            {% elif department %}
+                Choose an academic semester to view active subjects and modules.
+            {% else %}
+                Browse centralized study material organized strictly by curriculum: Department &rarr; Semester &rarr; Subject &rarr; Unit.
+            {% endif %}
+        </p>
+    </div>
+
+    <!-- Dynamic Level Rendering -->
+    <div class="browse-content">
+        {% if not department %}
+            <!-- Level 1: All Departments -->
+            <div class="grid-3">
+                {% for dept in departments %}
+                    <a href="{{ url_for('materials.browse_department', dept_id=dept.id) }}" class="dept-card animate-in">
+                        <span class="dept-code-pill">{{ dept.code }}</span>
+                        <div class="dept-name">{{ dept.name }}</div>
+                        <div style="margin-top: 1.25rem; font-size: 0.85rem; color: var(--color-graphite); display: flex; align-items: center; justify-content: space-between;">
+                            <span>{{ dept.subjects | length }} Subjects</span>
+                            <span style="color: var(--color-focus); font-weight: 600;">Explore &rarr;</span>
+                        </div>
+                    </a>
+                {% endfor %}
+            </div>
+
+        {% elif department and not semester %}
+            <!-- Level 2: Semesters (1 through 8) -->
+            <div class="semester-btn-grid">
+                {% for sem in range(1, 9) %}
+                    <a href="{{ url_for('materials.browse_semester', dept_id=department.id, semester=sem) }}" class="semester-card animate-in">
+                        <div class="semester-number">{{ sem }}</div>
+                        <div class="semester-label">Semester {{ sem }}</div>
+                    </a>
+                {% endfor %}
+            </div>
+
+        {% elif department and semester and not current_subject %}
+            <!-- Level 3: Subjects in Semester -->
+            {% if subjects %}
+                <div class="grid-3">
+                    {% for subj in subjects %}
+                        <a href="{{ url_for('materials.browse_subject', dept_id=department.id, semester=semester, subject_id=subj.id) }}" 
+                           class="card animate-in" style="padding: 1.5rem; text-decoration: none;">
+                            <div class="card-header" style="margin-bottom: 0.5rem;">
+                                <span class="badge" style="background: var(--color-ink-faint);">Sem {{ subj.semester }}</span>
+                                <span style="font-size: 0.8rem; color: var(--color-graphite);">{{ subj.materials | selectattr('status', 'equalto', 'approved') | list | length }} Notes</span>
+                            </div>
+                            <h3 class="material-title" style="margin-bottom: 0.75rem;">{{ subj.name }}</h3>
+                            <div style="font-size: 0.85rem; color: var(--color-focus); font-weight: 600; margin-top: auto;">
+                                View materials &rarr;
+                            </div>
+                        </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state-box">
+                    <div class="empty-state-icon">📖</div>
+                    <h3>No subjects added for this semester yet</h3>
+                    <p>Curriculum records for Semester {{ semester }} are currently being updated.</p>
+                </div>
+            {% endif %}
+
+        {% elif current_subject %}
+            <!-- Level 4: Materials in Subject -->
+            
+            <!-- Optional Unit Navigation Filter -->
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 2rem; overflow-x: auto; padding-bottom: 0.5rem;" class="animate-in">
+                <span style="font-size: 0.875rem; font-weight: 700; color: var(--color-ink); margin-right: 0.5rem;">Filter Unit:</span>
+                <a href="{{ url_for('materials.browse_subject', dept_id=department.id, semester=semester, subject_id=current_subject.id) }}" 
+                   class="btn btn-sm {{ 'btn-primary' if not current_unit else 'btn-secondary' }}">
+                    All Units
+                </a>
+                {% for u in range(1, 6) %}
+                    <a href="{{ url_for('materials.browse_subject', dept_id=department.id, semester=semester, subject_id=current_subject.id, unit=u) }}" 
+                       class="btn btn-sm {{ 'btn-primary' if current_unit == u else 'btn-secondary' }}">
+                        Unit {{ u }}
+                    </a>
+                {% endfor %}
+            </div>
+
+            {% if materials %}
+                <div class="grid-4">
+                    {% for mat in materials %}
+                        <div class="card material-card tilt-3d animate-in" data-type="{{ mat.file_type }}">
+                            <div class="card-header">
+                                <span class="badge badge-{{ mat.file_type }}">{{ mat.file_type | upper }}</span>
+                                {% if mat.unit %}
+                                    <span class="unit-tag">Unit {{ mat.unit }}</span>
+                                {% endif %}
+                            </div>
+                            <div class="card-body">
+                                <h3 class="material-title">
+                                    <a href="{{ url_for('materials.material_detail', id=mat.id) }}">{{ mat.title }}</a>
+                                </h3>
+                                <div class="material-subject">Contributed by {{ mat.uploader.name }}</div>
+                            </div>
+                            <div class="material-footer">
+                                <span>⭐ {{ "%.1f" | format(mat.average_rating) if mat.average_rating else "5.0" }}</span>
+                                <span>📥 {{ mat.download_count }} downloads</span>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state-box animate-in">
+                    <div class="empty-state-icon">📑</div>
+                    <h3>No approved materials for this unit yet</h3>
+                    <p style="margin-top: 0.5rem;">Have lecture notes or solved papers for {{ current_subject.name }}?</p>
+                    <a href="{{ url_for('materials.upload') }}" class="btn btn-primary" style="margin-top: 1rem;">
+                        Upload for {{ current_subject.name }}
+                    </a>
+                </div>
+            {% endif %}
+
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

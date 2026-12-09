@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}StudyShare 2.0 — Intelligent Academic Resource Platform{% endblock %}</title>
+    <link rel="icon" type="image/png" href="{{ url_for('static', filename='images/rit-logo.png') }}">
+    
+    <!-- Typography: Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Stylesheets -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/base.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/components.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/layout.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/pages.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/animations.css') }}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <!-- Hardware-Accelerated Particle Constellation for RTX 5050 -->
+    <canvas id="particles-canvas" class="particles-canvas" aria-hidden="true"></canvas>
+    <div class="ambient-glow" aria-hidden="true"></div>
+
+    <!-- Navigation Header -->
+    <header class="navbar-wrapper">
+        <nav class="navbar glass-panel">
+            <div class="container navbar-inner">
+                <a href="{{ url_for('dashboard') if current_user.is_authenticated else '/' }}" class="navbar-brand">
+                    <img src="{{ url_for('static', filename='images/rit-logo.png') }}" alt="RIT - Rajalakshmi Institute of Technology" class="brand-logo-img">
+                    <span class="brand-name" style="font-size: 1rem;">StudyShare <span style="font-size: 0.65rem; background: var(--color-ink); color: #fff; padding: 0.15rem 0.4rem; border-radius: var(--radius-xs); vertical-align: middle; letter-spacing: 0.05em;">2.0 AI</span></span>
+                </a>
+
+                <div class="navbar-search-container">
+                    <form action="{{ url_for('search.search_page') }}" method="GET" class="navbar-search-form" id="nav-search-form">
+                        <span class="search-icon">🔍</span>
+                        <input type="text" name="q" placeholder="Search notes, PYQs, topics, concepts..." 
+                               class="search-input" id="nav-search-input" autocomplete="off"
+                               value="{{ request.args.get('q', '') }}">
+                    </form>
+                    <div class="search-dropdown-results" id="search-dropdown-results"></div>
+                </div>
+
+                <div class="navbar-actions">
+                    {% if current_user.is_authenticated %}
+                        <a href="{{ url_for('dashboard') }}" class="nav-item">Dashboard</a>
+                        <a href="{{ url_for('materials.browse') }}" class="nav-item">Curriculum</a>
+                        
+                        <!-- Intelligence Tools Dropdown -->
+                        <div class="user-menu-dropdown" style="display: inline-block;">
+                            <button class="nav-item" style="background: none; border: none; cursor: pointer; display: flex; align-items: center; gap: 0.25rem; font-family: inherit; font-size: inherit;" id="intel-menu-trigger">
+                                <span>Intelligence</span>
+                                <span style="font-size: 0.7rem;">▾</span>
+                            </button>
+                            <div class="dropdown-popover" id="intel-menu-popover" style="min-width: 230px;">
+                                <a href="{{ url_for('academic_intelligence.coverage_dashboard') }}" class="dropdown-item">
+                                    <span>📊</span> <span>Resource Gap Detector</span>
+                                </a>
+                                <a href="{{ url_for('pyq.all_papers') }}" class="dropdown-item">
+                                    <span>📑</span> <span>Question Paper Analytics</span>
+                                </a>
+                                <a href="{{ url_for('quiz.history') }}" class="dropdown-item">
+                                    <span>🎯</span> <span>Quiz Performance</span>
+                                </a>
+                                <a href="{{ url_for('academic_intelligence.concept_map') }}" class="dropdown-item">
+                                    <span>🕸️</span> <span>Concept Graph</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <a href="{{ url_for('materials.upload') }}" class="nav-item" style="color: var(--color-focus); font-weight: 600;">+ Upload</a>
+
+                        <!-- Notifications Bell Icon -->
+                        <a href="{{ url_for('notifications_bp.index') }}" class="nav-item" style="position: relative; padding: 0.4rem 0.6rem;" title="Notifications">
+                            <span style="font-size: 1.15rem;">🔔</span>
+                            {% if unread_notifications_count and unread_notifications_count > 0 %}
+                                <span style="position: absolute; top: 2px; right: 2px; background: var(--color-error); color: white; border-radius: 9999px; font-size: 0.65rem; font-weight: 800; padding: 0.1rem 0.35rem; line-height: 1;">
+                                    {{ unread_notifications_count }}
+                                </span>
+                            {% endif %}
+                        </a>
+                        
+                        <!-- User Menu Dropdown -->
+                        <div class="user-menu-dropdown">
+                            <button class="avatar-button" id="user-menu-trigger" aria-haspopup="true" aria-expanded="false">
+                                <span class="avatar-initials">{{ current_user.name[:2] | upper }}</span>
+                            </button>
+                            <div class="dropdown-popover" id="user-menu-popover">
+                                <div class="dropdown-user-info">
+                                    <div class="user-name">{{ current_user.name }}</div>
+                                    <div class="user-meta">{{ current_user.department or 'Engineering' }} • <strong style="color: var(--color-focus);">{{ current_user.role | capitalize }}</strong></div>
+                                    <div class="user-email">{{ current_user.email }}</div>
+                                </div>
+                                <hr class="dropdown-divider">
+                                <a href="{{ url_for('profile') }}" class="dropdown-item">Student Profile & History</a>
+                                <a href="{{ url_for('quiz.history') }}" class="dropdown-item">Quiz Performance</a>
+                                {% if current_user.role in ['admin', 'teacher'] %}
+                                    <a href="{{ url_for('admin.admin_dashboard') }}" class="dropdown-item">Administrative Portal</a>
+                                    <a href="{{ url_for('admin.approvals') }}" class="dropdown-item">Pending Review Queue</a>
+                                    <a href="{{ url_for('academic_intelligence.coverage_dashboard') }}" class="dropdown-item">Curriculum Gap Monitor</a>
+                                    <hr class="dropdown-divider">
+                                {% endif %}
+                                <a href="{{ url_for('auth.logout') }}" class="dropdown-item dropdown-item-danger">Sign out</a>
+                            </div>
+                        </div>
+                    {% else %}
+                        <a href="{{ url_for('landing') }}" class="nav-item">Platform Tour</a>
+                        <a href="{{ url_for('auth.login') }}" class="btn btn-ghost">Sign in</a>
+                        <a href="{{ url_for('auth.register') }}" class="btn btn-primary">Create account</a>
+                    {% endif %}
+
+                    <button class="mobile-nav-toggle" id="mobile-menu-btn" aria-label="Toggle navigation menu">
+                        <span class="hamburger-bar"></span>
+                        <span class="hamburger-bar"></span>
+                    </button>
+                </div>
+            </div>
+        </nav>
+    </header>
+
+    <!-- Mobile Drawer Navigation -->
+    <div class="mobile-drawer-overlay" id="mobile-drawer-overlay">
+        <div class="mobile-drawer glass-panel" id="mobile-drawer">
+            <div class="mobile-drawer-header">
+                <span class="brand-name" style="display: flex; align-items: center; gap: 0.5rem;">
+                    <img src="{{ url_for('static', filename='images/rit-logo.png') }}" alt="RIT Logo" style="height: 28px; width: auto;">
+                    StudyShare 2.0
+                </span>
+                <button class="drawer-close-btn" id="drawer-close-btn" aria-label="Close menu">&times;</button>
+            </div>
+            <div class="mobile-drawer-links">
+                {% if current_user.is_authenticated %}
+                    <a href="{{ url_for('dashboard') }}" class="mobile-link">Dashboard</a>
+                    <a href="{{ url_for('materials.browse') }}" class="mobile-link">Browse Materials</a>
+                    <a href="{{ url_for('academic_intelligence.coverage_dashboard') }}" class="mobile-link">Resource Gap Detector</a>
+                    <a href="{{ url_for('pyq.all_papers') }}" class="mobile-link">Question Paper Analytics</a>
+                    <a href="{{ url_for('quiz.history') }}" class="mobile-link">Quiz Scores</a>
+                    <a href="{{ url_for('academic_intelligence.concept_map') }}" class="mobile-link">Concept Explorer</a>
+                    <a href="{{ url_for('materials.upload') }}" class="mobile-link text-highlight">Upload Material</a>
+                    <a href="{{ url_for('profile') }}" class="mobile-link">My Profile</a>
+                    <a href="{{ url_for('notifications_bp.index') }}" class="mobile-link">Notifications</a>
+                    {% if current_user.role in ['admin', 'teacher'] %}
+                        <a href="{{ url_for('admin.admin_dashboard') }}" class="mobile-link text-highlight">Admin Dashboard</a>
+                    {% endif %}
+                    <a href="{{ url_for('auth.logout') }}" class="mobile-link text-error">Sign out</a>
+                {% else %}
+                    <a href="{{ url_for('landing') }}" class="mobile-link">Overview</a>
+                    <a href="{{ url_for('auth.login') }}" class="mobile-link">Sign in</a>
+                    <a href="{{ url_for('auth.register') }}" class="mobile-link">Create account</a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash Messages Container -->
+    <div class="toast-container" id="toast-container" aria-live="polite">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+            {% if messages %}
+                {% for category, message in messages %}
+                    <div class="toast toast-{{ category }} animate-in" role="alert">
+                        <span class="toast-icon">
+                            {% if category == 'success' %}✓{% elif category == 'danger' %}⚠{% elif category == 'warning' %}⚡{% else %}ℹ{% endif %}
+                        </span>
+                        <div class="toast-message">{{ message }}</div>
+                        <button class="toast-close" onclick="this.parentElement.remove()" aria-label="Dismiss alert">&times;</button>
+                    </div>
+                {% endfor %}
+            {% endif %}
+        {% endwith %}
+    </div>
+
+    <!-- Main Content Area -->
+    <main class="main-content">
+        {% block content %}{% endblock %}
+    </main>
+
+    <!-- Global Footer -->
+    <footer class="app-footer">
+        <div class="container footer-inner">
+            <div class="footer-col">
+                <img src="{{ url_for('static', filename='images/rit-logo.png') }}" alt="Rajalakshmi Institute of Technology" class="footer-logo-img">
+                <div class="footer-logo">StudyShare 2.0</div>
+                <p class="footer-tagline">
+                    An intelligent, collaborative, and AI-powered academic resource management and learning platform. Built for university excellence.
+                </p>
+                <div style="font-size: 0.775rem; color: var(--color-graphite); margin-top: 0.75rem;">
+                    Offline RAG Engine Active • Multi-Tier Curriculum Alignment
+                </div>
+            </div>
+            <div class="footer-col">
+                <div class="footer-heading">Learning AI Tools</div>
+                <ul class="footer-links">
+                    <li><a href="{{ url_for('academic_intelligence.coverage_dashboard') }}">Resource Gap Detector</a></li>
+                    <li><a href="{{ url_for('pyq.all_papers') }}">PYQ Intelligence</a></li>
+                    <li><a href="{{ url_for('quiz.history') }}">Quiz Performance</a></li>
+                    <li><a href="{{ url_for('academic_intelligence.concept_map') }}">Concept Explorer</a></li>
+                </ul>
+            </div>
+            <div class="footer-col">
+                <div class="footer-heading">Academic Governance</div>
+                <ul class="footer-links">
+                    <li><a href="{{ url_for('materials.browse') }}">Curriculum Explorer</a></li>
+                    <li><a href="{{ url_for('materials.upload') }}">Faculty Contribution</a></li>
+                    <li><a href="{{ url_for('admin.admin_dashboard') if current_user.is_authenticated and current_user.role == 'admin' else '#' }}">Trust Scoring Protocol</a></li>
+                    <li><a href="#">Privacy & Syllabus Integrity</a></li>
+                </ul>
+            </div>
+        </div>
+        <div class="container footer-bottom">
+            <span>&copy; 2026 StudyShare University Network. All rights reserved.</span>
+            <span>Engineered for GPU Acceleration & Fluid Motion</span>
+        </div>
+    </footer>
+
+    <!-- Scripts -->
+    <script type="module" src="{{ url_for('static', filename='js/app.js') }}"></script>
+    <script>
+        // Intelligence Dropdown Toggle
+        const intelTrigger = document.getElementById('intel-menu-trigger');
+        const intelPopover = document.getElementById('intel-menu-popover');
+        if (intelTrigger && intelPopover) {
+            intelTrigger.addEventListener('click', (e) => {
+                e.stopPropagation();
+                intelPopover.classList.toggle('is-visible');
+            });
+            document.addEventListener('click', () => {
+                intelPopover.classList.remove('is-visible');
+            });
+        }
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

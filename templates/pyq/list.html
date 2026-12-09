@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+
+{% block title %}Question Paper Intelligence Repository — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;" class="animate-in">
+        <div>
+            <h1 class="hero-title" style="font-size: 2.25rem; margin-bottom: 0.35rem;">Previous-Year Question Papers</h1>
+            <p style="color: var(--color-graphite); font-size: 1rem;">
+                Historical semester examination papers with automated topic frequency analytics.
+            </p>
+        </div>
+        <a href="{{ url_for('pyq.upload_pyq') }}" class="btn btn-primary btn-magnetic">
+            + Upload Examination Paper
+        </a>
+    </div>
+
+    <!-- Subject Quick-Launch Analytics Grid -->
+    <div class="card glass-panel p-6 mb-8 animate-in" style="border-radius: var(--radius-lg);">
+        <h3 style="font-size: 1.15rem; font-weight: 700; color: var(--color-ink); margin-bottom: 1rem;">
+            Explore Exam Analytics by Subject
+        </h3>
+        <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem;">
+            {% for s in subjects %}
+                <a href="{{ url_for('pyq.subject_intelligence', subject_id=s.id) }}" 
+                   style="display: block; padding: 1rem; background: var(--color-paper); border: 1px solid var(--color-border); border-radius: var(--radius-md); text-decoration: none; color: inherit; transition: all 0.2s ease;">
+                    <div style="font-size: 0.75rem; font-weight: 700; color: var(--color-focus); margin-bottom: 0.25rem;">
+                        {{ s.department.code }} • Sem {{ s.semester }}
+                    </div>
+                    <div style="font-weight: 700; font-size: 1rem; color: var(--color-ink); margin-bottom: 0.5rem;">
+                        {{ s.name }}
+                    </div>
+                    <div style="font-size: 0.775rem; color: var(--color-graphite);">
+                        📈 View Topic Weightage & Trends →
+                    </div>
+                </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Papers List -->
+    <div class="card glass-panel animate-in" style="border-radius: var(--radius-lg); overflow: hidden; padding: 0;">
+        <div style="padding: 1rem 1.5rem; border-bottom: 1px solid var(--color-border); background: var(--color-paper);">
+            <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--color-ink); margin: 0;">
+                All Registered Examination Papers ({{ papers | length }})
+            </h3>
+        </div>
+
+        {% if papers %}
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; text-align: left; font-size: 0.875rem;">
+                    <thead>
+                        <tr style="background: rgba(27, 42, 74, 0.03); border-bottom: 1px solid var(--color-border);">
+                            <th style="padding: 0.85rem 1.25rem;">Course Subject</th>
+                            <th style="padding: 0.85rem 1.25rem;">Paper Title</th>
+                            <th style="padding: 0.85rem 1.25rem;">Year</th>
+                            <th style="padding: 0.85rem 1.25rem;">Extracted Questions</th>
+                            <th style="padding: 0.85rem 1.25rem;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for p in papers %}
+                            <tr style="border-bottom: 1px solid var(--color-border-subtle);">
+                                <td style="padding: 1rem 1.25rem; font-weight: 600; color: var(--color-ink);">
+                                    {{ p.subject.name }} ({{ p.subject.department.code }})
+                                </td>
+                                <td style="padding: 1rem 1.25rem;">{{ p.title }}</td>
+                                <td style="padding: 1rem 1.25rem; font-weight: 700;">{{ p.year }}</td>
+                                <td style="padding: 1rem 1.25rem;">
+                                    <span class="badge badge-pdf">{{ p.questions | length }} Questions</span>
+                                </td>
+                                <td style="padding: 1rem 1.25rem;">
+                                    <a href="{{ url_for('pyq.subject_intelligence', subject_id=p.subject_id) }}" class="btn btn-sm btn-primary" style="font-size: 0.775rem;">
+                                        Analyze Pattern
+                                    </a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div style="padding: 3rem; text-align: center; color: var(--color-graphite);">
+                No previous-year question papers registered yet.
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

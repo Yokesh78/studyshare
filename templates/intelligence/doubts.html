@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+
+{% block title %}Curriculum Doubts & Concept Inquiries — StudyShare 2.0{% endblock %}
+
+{% block content %}
+<div class="container py-4">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 1rem; margin-bottom: 2rem;" class="animate-in">
+        <div>
+            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                <span class="badge badge-pdf">Module I • Semantic Doubt Clustering</span>
+                <span style="font-size: 0.85rem; color: var(--color-graphite);">{{ subject.name }}</span>
+            </div>
+            <h1 class="hero-title" style="font-size: 2.25rem; margin-bottom: 0.35rem;">Academic Doubts & Inquiries</h1>
+            <p style="color: var(--color-graphite); font-size: 0.95rem; margin: 0;">
+                Similar student inquiries are automatically grouped into thematic clusters so faculty can provide unified, authoritative explanations.
+            </p>
+        </div>
+
+        <!-- Submit Doubt Button / Trigger -->
+        <button type="button" class="btn btn-primary btn-magnetic" onclick="document.getElementById('ask-doubt-modal').style.display='flex'">
+            + Ask an Academic Doubt
+        </button>
+    </div>
+
+    <!-- Thematic Clusters Stream -->
+    <div style="display: flex; flex-direction: column; gap: 1.5rem;" class="animate-in">
+        {% if clusters %}
+            {% for c in clusters %}
+                <div class="card glass-panel p-6" style="border-radius: var(--radius-lg); box-shadow: var(--shadow-card);">
+                    <div style="display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem;">
+                        <div>
+                            <span class="badge badge-doc">Unit {{ c.unit }}</span>
+                            <span class="badge" style="background: rgba(37, 99, 235, 0.1); color: var(--color-focus); font-weight: 700; margin-left: 0.35rem;">
+                                {{ c.doubt_count }} similar student inquiry(ies)
+                            </span>
+                        </div>
+                        <span style="font-size: 0.75rem; color: var(--color-graphite);">Updated {{ c.updated_at.strftime('%b %d, %Y') }}</span>
+                    </div>
+
+                    <h2 style="font-size: 1.35rem; font-weight: 700; color: var(--color-ink); margin-bottom: 1rem;">
+                        {{ c.topic_name }}
+                    </h2>
+
+                    <!-- Student Questions in this cluster -->
+                    <div style="margin-bottom: 1.25rem;">
+                        <h4 style="font-size: 0.825rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: var(--color-graphite); margin-bottom: 0.5rem;">
+                            Student Questions Submitted
+                        </h4>
+                        <div style="display: flex; flex-direction: column; gap: 0.5rem;">
+                            {% for d in c.doubts %}
+                                <div style="background: var(--color-paper); padding: 0.75rem 1rem; border-radius: var(--radius-sm); border-left: 3px solid var(--color-border); font-size: 0.875rem; color: var(--color-ink);">
+                                    "{{ d.question_text }}"
+                                    <span style="font-size: 0.75rem; color: var(--color-graphite); display: block; margin-top: 0.25rem;">
+                                        — {{ d.user.name }} ({{ d.created_at.strftime('%b %d') }})
+                                    </span>
+                                </div>
+                            {% endfor %}
+                        </div>
+                    </div>
+
+                    <!-- Teacher / Faculty Explanation -->
+                    {% if c.teacher_response %}
+                        <div style="background: rgba(30, 126, 78, 0.08); border-left: 4px solid var(--color-success); border-radius: var(--radius-sm); padding: 1rem 1.25rem;">
+                            <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem;">
+                                <strong style="color: var(--color-success); font-size: 0.9rem;">
+                                    ✓ Verified Faculty Explanation ({{ c.teacher.name if c.teacher else 'Faculty' }})
+                                </strong>
+                            </div>
+                            <p style="font-size: 0.9rem; color: var(--color-ink); line-height: 1.55; margin: 0;">
+                                {{ c.teacher_response }}
+                            </p>
+                        </div>
+                    {% else %}
+                        <div style="background: var(--color-paper); padding: 1rem; border-radius: var(--radius-sm); border: 1px dashed var(--color-border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem;">
+                            <span style="font-size: 0.85rem; color: var(--color-graphite);">Pending official faculty review.</span>
+                            
+                            {% if current_user.role in ['teacher', 'admin'] %}
+                                <button type="button" class="btn btn-sm btn-secondary" onclick="openReplyForm({{ c.id }})">
+                                    Post Faculty Explanation
+                                </button>
+                            {% endif %}
+                        </div>
+
+                        <!-- Faculty Reply Form (Initially hidden) -->
+                        {% if current_user.role in ['teacher', 'admin'] %}
+                            <form action="{{ url_for('academic_intelligence.reply_doubt', cluster_id=c.id) }}" method="POST" id="reply-form-{{ c.id }}" style="display: none; margin-top: 1rem;">
+                                <div class="form-group mb-2">
+                                    <textarea name="reply_text" class="form-textarea" rows="3" placeholder="Provide verified explanation or derivation for this cluster..." required></textarea>
+                                </div>
+                                <button type="submit" class="btn btn-sm btn-primary">Publish Faculty Explanation</button>
+                            </form>
+                        {% endif %}
+                    {% endif %}
+                </div>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state-box" style="padding: 3rem;">
+                <div class="empty-state-icon">💡</div>
+                <h3>No doubts submitted for {{ subject.name }} yet</h3>
+                <p style="margin-top: 0.5rem;">Have questions about a difficult proof, theorem, or algorithm? Submit the first doubt.</p>
+                <button type="button" class="btn btn-primary" style="margin-top: 1rem;" onclick="document.getElementById('ask-doubt-modal').style.display='flex'">
+                    Submit a Doubt
+                </button>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Modal: Ask Academic Doubt -->
+<div id="ask-doubt-modal" style="display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 1000; align-items: center; justify-content: center; padding: 1.5rem;">
+    <div class="card glass-panel p-6 animate-in" style="max-width: 550px; width: 100%; border-radius: var(--radius-xl); box-shadow: var(--shadow-float);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+            <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--color-ink); margin: 0;">Submit an Academic Doubt</h3>
+            <button type="button" style="background: none; border: none; font-size: 1.5rem; cursor: pointer; color: var(--color-graphite);" onclick="document.getElementById('ask-doubt-modal').style.display='none'">&times;</button>
+        </div>
+
+        <form action="{{ url_for('academic_intelligence.ask_doubt') }}" method="POST">
+            <input type="hidden" name="subject_id" value="{{ subject.id }}">
+
+            <div class="form-group mb-3">
+                <label class="form-label">Syllabus Unit</label>
+                <select name="unit" class="form-select">
+                    <option value="1">Unit 1</option>
+                    <option value="2">Unit 2</option>
+                    <option value="3">Unit 3</option>
+                    <option value="4">Unit 4</option>
+                    <option value="5">Unit 5</option>
+                </select>
+            </div>
+
+            <div class="form-group mb-4">
+                <label class="form-label">Your Question / Doubt Details</label>
+                <textarea name="question_text" class="form-textarea" rows="4" placeholder="Explain what concept, formula, or problem you are struggling with..." required></textarea>
+                <span class="form-help">Similar questions from classmates will be semantically grouped for a consolidated faculty explanation.</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary w-full">Submit Doubt for Thematic Clustering</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    function openReplyForm(clusterId) {
+        const form = document.getElementById(`reply-form-${clusterId}`);
+        if (form) {
+            form.style.display = (form.style.display === 'none') ? 'block' : 'none';
+        }
+    }
+</script>
+{% endblock %}
